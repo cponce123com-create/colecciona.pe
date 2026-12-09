@@ -8,9 +8,11 @@ jobs:
   source:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar folleto oficial
-        run: curl --fail --location --retry 3 --output bcrp.pdf https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf
+      - name: Obtener fuentes
+        run: |
+          curl -fL --retry 2 'https://viajandoporperu.com/2017/03/01/monedas-riqueza-orgullo-del-peru-ya-tienes-coleccion/' -o catalog.html
+          curl -fL --retry 2 'https://rpp.pe/economia/economia/serie-riqueza-y-orgullo-del-peru-estas-son-las-26-monedas-que-la-conforman-noticia-998492' -o rpp.html || true
       - uses: actions/upload-artifact@v4
         with:
-          name: catalogo-fuente-bcrp
-          path: bcrp.pdf
+          name: fuentes-catalogo
+          path: '*.html'
