@@ -79,24 +79,49 @@ object Catalog {
         Series("fau", "Fauna Silvestre Amenazada del Perú", 10),
         Series("con", "Constructores de la República", 9),
         Series("muj", "La Mujer en el Proceso de Independencia", 3),
-        Series("cer", "Cerámica Precolombina Peruana", 11)
+        Series("cer", "Cerámica Precolombina Peruana", 11),
+        Series("bic", "Bicentenario: monedas de plata", 9),
+        Series("pla", "Otras conmemorativas de plata")
     )
     private fun entries(prefix: String, names: List<Pair<String, Int>>) = names.mapIndexed { i, (name, year) -> Coin("$prefix-${(i + 1).toString().padStart(2, '0')}", name, "Perú", year, i + 1) }
     val coins = heritageCoins + entries("rec", listOf("La Quinua" to 2013, "La Anchoveta" to 2013, "El Cacao" to 2013)) +
-        entries("fau", listOf("Oso Andino de Anteojos" to 0, "Cocodrilo de Tumbes" to 0, "Cóndor Andino" to 0, "Tapir Andino" to 0, "Pava Aliblanca" to 0, "Jaguar" to 0, "Suri" to 0, "Mono Choro Cola Amarilla" to 0, "Gato Andino" to 0, "Rana Gigante del Titicaca" to 0)) +
+        entries("fau", listOf("Oso Andino de Anteojos" to 2017, "Cocodrilo de Tumbes" to 2017, "Cóndor Andino" to 2017, "Tapir Andino" to 2018, "Pava Aliblanca" to 2018, "Jaguar" to 2018, "Suri" to 2018, "Mono Choro Cola Amarilla" to 2019, "Gato Andino" to 2019, "Rana Gigante del Titicaca" to 2019)) +
         entries("con", listOf("Juan Pablo Viscardo y Guzmán" to 2020, "Hipólito Unanue y Pavón" to 2021, "Toribio Rodríguez de Mendoza" to 2021, "Manuel Lorenzo de Vidaurre" to 2022, "José Baquíjano y Carrillo" to 2022, "José Faustino Sánchez Carrión" to 2022, "Francisco Xavier de Luna Pizarro" to 2023, "José de la Mar y Cortázar" to 2023, "José Manuel Valdés" to 2023)) +
         entries("muj", listOf("Heroínas Toledo" to 2020, "Brígida Silva de Ochoa" to 2020, "María Parado de Bellido" to 2020)) +
-        entries("cer", listOf("Período Formativo" to 2024, "Cultura Mochica" to 2024, "Cultura Vicús" to 2025, "Cultura Nasca" to 2025, "Cultura Recuay" to 2026))
+        entries("cer", listOf("Período Formativo" to 2024, "Cultura Mochica" to 2024, "Cultura Vicús" to 2025, "Cultura Nasca" to 2025, "Cultura Recuay" to 2026)) +
+        entries("bic", listOf("Proclamación de la Independencia del Perú" to 2021, "Ejército del Perú" to 2021, "Ministerio de Relaciones Exteriores" to 2021, "Biblioteca Nacional del Perú" to 2021, "Marina de Guerra del Perú" to 2021, "Congreso de la República" to 2022, "Batalla de Junín" to 2024, "Corte Suprema de Justicia" to 2024, "Batalla de Ayacucho" to 2024)) +
+        entries("pla", listOf("Centenario del Banco Central de Reserva del Perú" to 2022, "Bicentenario del nacimiento de Antonio Raimondi" to 2024, "Centenario de la reincorporación de Tarata" to 2025, "Bicentenario del Diario Oficial El Peruano" to 2025, "Bicentenario del Colegio Nacional de Ciencias del Cusco" to 2025, "Bicentenario de relaciones diplomáticas Perú y Estados Unidos" to 2026))
     fun seriesOf(coin: Coin): Series = seriesList.first { it.id == coin.id.substringBefore('-') }
     fun issueDate(coin: Coin): String = if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
         "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
         "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
-        "con-02" -> "19 de mayo de 2021"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
+        "bic-01" -> "Julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "Octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "Octubre de 2024"; "bic-09" -> "Diciembre de 2024";
+        "con-02" -> "19 de mayo de 2021"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
-    fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id.substringBefore('-')) {
+    fun isSilver(coin: Coin): Boolean = coin.id.startsWith("bic-") || coin.id.startsWith("pla-")
+    fun sourceOf(coin: Coin): String = when (coin.id) {
+        "pla-01" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2022/circular-0007-2022-bcrp.pdf"
+        "pla-02" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2024/nota-informativa-2024-09-18.pdf"
+        "pla-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2025/nota-informativa-2025-08-14-1.pdf"
+        "pla-04" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2025/nota-informativa-2025-10-16.pdf"
+        "pla-05" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2025/circular-0024-2025-bcrp.pdf"
+        "pla-06" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2026/nota-informativa-2026-04-30.pdf"
+        else -> if (coin.id.startsWith("bic-")) "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf" else source
+    }
+    fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
+        "pla-01" -> "Conmemora el centenario del BCRP. El reverso muestra el segundo local histórico del banco, actual sede del Museo Central."
+        "pla-02" -> "Recuerda el bicentenario del nacimiento de Antonio Raimondi. El reverso presenta su retrato, su firma y una frase vinculada a su visita a San Ramón, Chanchamayo."
+        "pla-03" -> "Conmemora la reincorporación de Tarata al Perú. El reverso representa la plaza, la iglesia de San Benedicto y la andenería de la zona."
+        "pla-04" -> "Celebra los 200 años del Diario Oficial El Peruano. El reverso representa un linotipo y una tableta digital, alusivos a la evolución del diario."
+        "pla-05" -> "Conmemora los 200 años de la fundación republicana del Colegio Nacional de Ciencias del Cusco; el reverso muestra la fachada y el escudo del colegio."
+        "pla-06" -> "Celebra los 200 años de relaciones diplomáticas entre Perú y Estados Unidos. El reverso muestra Machu Picchu y la Torre de la Libertad de Miami."
+        else -> descriptionBySeries(coin)
+    }
+    private fun descriptionBySeries(coin: Coin): String = when (coin.id.substringBefore('-')) {
         "rec" -> "Esta moneda de curso legal destaca ${coin.name.lowercase()}, uno de los recursos naturales del Perú."
         "fau" -> "Esta moneda de la serie Fauna Silvestre Amenazada promueve la conservación de ${coin.name.lowercase()} y de su entorno natural."
         "con" -> "La moneda recuerda a ${coin.name}, personaje vinculado al proceso de la independencia del Perú."
+        "bic", "pla" -> "Moneda conmemorativa de plata alusiva a ${coin.name}. Emitida por el BCRP para el coleccionismo numismático."
         "muj" -> "La moneda reconoce la participación de ${coin.name} en el proceso de la independencia del Perú."
         else -> "La moneda presenta un ceramio alusivo a ${coin.name}, como parte de la difusión del patrimonio precolombino peruano."
     }

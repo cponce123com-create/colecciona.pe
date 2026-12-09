@@ -6,9 +6,11 @@ import org.junit.Test
 
 class CatalogTest {
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
-        assertEquals(56, Catalog.coins.size)
-        assertEquals(listOf(26, 3, 10, 9, 3, 5), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
+        assertEquals(71, Catalog.coins.size)
+        assertEquals(listOf(26, 3, 10, 9, 3, 5, 9, 6), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
         assertEquals(11, Catalog.seriesList.single { it.id == "cer" }.expected)
+        assertTrue(Catalog.isSilver(Catalog.coins.single { it.id == "bic-01" }))
+        assertTrue(!Catalog.isSilver(Catalog.coins.single { it.id == "rop-01" }))
         assertEquals(26, Catalog.dates.size)
         assertEquals("30 de noviembre de 2010", Catalog.dates[2])
         assertEquals(26, Catalog.descriptions.size)

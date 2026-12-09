@@ -294,8 +294,9 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         Text("Su historia", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text(Catalog.description(coin), style = MaterialTheme.typography.bodyLarge)
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        Text("Región: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\nMaterial: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
-        TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.source))) } }) { Text("Consultar fuente BCRP ↗") }
+        val metalDetails = if (Catalog.isSilver(coin)) "Material: plata 0,925\nPeso fino: 1 onza troy\nDiámetro: 37,00 mm\nCalidad: proof\nEmisión máxima: ${if (coin.id == "pla-01") "10 000" else "5 000"} unidades" else "Material: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g"
+        Text("Ámbito: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\n$metalDetails\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.sourceOf(coin)))) } }) { Text("Consultar fuente BCRP ↗") }
     }
 }
 

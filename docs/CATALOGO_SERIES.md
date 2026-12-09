@@ -7,3 +7,7 @@ Fuente general de nombres y características: BCRP, folleto institucional, pági
 Recuay: circular 0013-2026-BCRP, emitida el 18 de junio de 2026, https://www.elperuano.pe/noticia/298421-revise-las-principales-normas-legales-publicadas-del-14-al-20-de-junio-del-2026
 
 Las monedas históricas de Riqueza conservan sus identificadores y su inventario. Las nuevas fichas son preliminares: algunas fechas y todas las imágenes nuevas faltan por documentar individualmente. Las ilustraciones genéricas no son fotografías de esas monedas. Se mantiene explícitamente el estado pendiente. Las imágenes de la serie Riqueza son de resolución limitada; antes de agregar fotografías de terceros deben comprobarse su procedencia y sus derechos de distribución.
+
+## Ampliación: plata
+
+Se agregaron nueve diseños de plata del programa Bicentenario y seis emisiones adicionales documentadas. Las nueve del Bicentenario figuran en la Revista Moneda n.º 200 del BCRP: https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf. Las fichas de plata diferencian aleación 0,925, peso fino de una onza troy, diámetro de 37 mm y acabado proof. Las del programa tienen una emisión máxima de 5 000 unidades; el Centenario del BCRP tiene una emisión máxima de 10 000 según la Circular 0007-2022-BCRP. Las imágenes y fechas exactas no verificadas se indican como pendientes. Este lote no es un inventario exhaustivo de todas las emisiones peruanas.
