@@ -28,6 +28,14 @@ interface CollectionDao {
         ensureExists(CollectionCount(id, 0))
         increment(id)
     }
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAll(counts: List<CollectionCount>)
+    @Query("DELETE FROM collection_counts")
+    suspend fun clear()
+    @Transaction
+    suspend fun restore(counts: List<CollectionCount>) { clear(); putAll(counts) }
+    @Transaction
+    suspend fun addBatch(ids: List<String>) { ids.forEach { add(it) } }
     @Query("UPDATE collection_counts SET quantity = MAX(0, quantity - 1) WHERE coinId = :id")
     suspend fun remove(id: String)
 }
