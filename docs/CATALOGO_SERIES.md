@@ -16,3 +16,7 @@ Se agregaron nueve diseños de plata del programa Bicentenario y seis emisiones 
 ## Folletos: Constructores de la República
 
 Se revisaron las nueve fichas con las circulares y folletos del BCRP; se incorporaron fechas, biografías resumidas, 10 millones de unidades por diseño y enlaces individuales. La imagen de Toribio Rodríguez de Mendoza se recortó del afiche institucional de la tienda del BCRP: https://tiendavirtual.bcrp.gob.pe/tiendabcrp/modules/homeslider/images/df2eff4cf185876c5be94e4ccfefcff6.png. Las otras ocho fotografías de la serie siguen pendientes.
+
+## Mujer e Independencia
+
+Las tres monedas se pusieron en circulación el 30 de diciembre de 2020, con emisión de diez millones por diseño, según la circular 0037-2020-BCRP: https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2020/circular-0037-2020-bcrp.pdf. Las imágenes se recortaron de la lámina institucional del BCRP: https://x.com/bcrpoficial/status/1344146216528056327. Orden verificado: Heroínas Toledo, Brígida Silva de Ochoa y María Parado de Bellido.

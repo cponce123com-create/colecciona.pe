@@ -96,10 +96,12 @@ object Catalog {
         "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
         "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
         "bic-01" -> "Julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "Octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "Octubre de 2024"; "bic-09" -> "Diciembre de 2024";
+        "muj-01", "muj-02", "muj-03" -> "30 de diciembre de 2020";
         "con-01" -> "9 de octubre de 2020"; "con-02" -> "19 de mayo de 2021"; "con-03" -> "10 de noviembre de 2021"; "con-04" -> "4 de mayo de 2022"; "con-05", "con-06" -> "21 de diciembre de 2022"; "con-07" -> "10 de mayo de 2023"; "con-08" -> "19 de septiembre de 2023"; "con-09" -> "13 de diciembre de 2023"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
     fun isSilver(coin: Coin): Boolean = coin.id.startsWith("bic-") || coin.id.startsWith("pla-")
     fun sourceOf(coin: Coin): String = when (coin.id) {
+        "muj-01", "muj-02", "muj-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2020/circular-0037-2020-bcrp.pdf"
         "con-01" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-1-jpvg-afiche.pdf"
         "con-02" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-2-huyp-afiche.pdf"
         "con-03" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-3-trdm.pdf"
@@ -118,6 +120,9 @@ object Catalog {
         else -> if (coin.id.startsWith("bic-")) "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf" else source
     }
     fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
+        "muj-01" -> "Cleofé Ramos de Toledo y sus hijas María e Higinia participaron en la defensa de Concepción, en la sierra central, durante la Independencia. La moneda presenta a las tres heroínas."
+        "muj-02" -> "Brígida Silva de Ochoa colaboró con la causa independentista compartiendo información con los patriotas en Lima. Su retrato aparece en el reverso de esta moneda."
+        "muj-03" -> "María Parado de Bellido colaboró con las montoneras independentistas en Ayacucho. Fue ejecutada en 1822 tras negarse a revelar información sobre los patriotas."
         "con-01" -> "Juan Pablo Viscardo y Guzmán (1748–1798) fue un jesuita e ideólogo de la emancipación. Desde el exilio escribió la Carta a los españoles americanos, que influyó en el pensamiento independentista. En la moneda aparecen su retrato, una pluma y un papel."
         "con-02" -> "Hipólito Unanue y Pavón (1755–1833) fue médico y promotor de la ciencia. Dirigió el Mercurio Peruano, impulsó la enseñanza médica y, tras la independencia, ocupó responsabilidades de gobierno y presidió la Asamblea Constituyente."
         "con-03" -> "Toribio Rodríguez de Mendoza (1750–1825), sacerdote y educador nacido en Chachapoyas, promovió reformas educativas como rector del Convictorio de San Carlos. Firmó el Acta de Independencia y participó en el primer Congreso Constituyente."

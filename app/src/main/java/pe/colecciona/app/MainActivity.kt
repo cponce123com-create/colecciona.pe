@@ -258,6 +258,7 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
                         Text(coin.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, minLines = 2, style = MaterialTheme.typography.bodyMedium)
                         Text(if (coin.year > 0) "${coin.region} · ${coin.year}" else "Año por verificar", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                         Text(if (qty > 0) "Tienes $qty" else "Te falta", color = Green, style = MaterialTheme.typography.labelMedium)
+                        if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && coin.id != "con-03") Text("Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -269,6 +270,15 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
 // Los 26 recortes conservan el orden de emisión en una cuadrícula de cinco columnas.
 @Composable
 private fun CoinPhoto(coin: Coin, size: Int) {
+    if (coin.id.startsWith("muj-")) {
+        val source = ImageBitmap.imageResource(R.drawable.bcrp_mujeres)
+        val x = (coin.number - 1) * 220
+        val description = "Moneda ${coin.name}, imagen del BCRP"
+        Canvas(Modifier.size(size.dp).clip(CircleShape).semantics { contentDescription = description }) {
+            drawImage(source, srcOffset = IntOffset(x, 0), srcSize = IntSize(220, 220), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()))
+        }
+        return
+    }
     if (coin.id == "con-03") {
         Image(painterResource(R.drawable.coin_con_03), contentDescription = "Moneda Toribio Rodríguez de Mendoza, BCRP", contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp).clip(CircleShape))
         return
@@ -288,17 +298,17 @@ private fun CoinPhoto(coin: Coin, size: Int) {
 private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () -> Unit) {
     val context = LocalContext.current
     var enlarged by remember { mutableStateOf(false) }
-    if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240); Text(if ((coin.id.startsWith("rop-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
+    if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240); Text(if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.fillMaxWidth().height(190.dp).background(Sand, RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 160) }
-        Text(if ((coin.id.startsWith("rop-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
+        Text(if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
         Text(coin.name, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text("${Catalog.seriesOf(coin).title} · N.º ${coin.number}", color = Green)
         Card(colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(16.dp)) { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("En mi colección", fontWeight = FontWeight.Bold); Text(if (quantity == 0) "Aún no la tienes" else "$quantity ejemplares", style = MaterialTheme.typography.bodySmall) }; OutlinedButton(onClick = remove, enabled = quantity > 0, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("−") }; Text("$quantity", modifier = Modifier.padding(horizontal = 12.dp)); Button(onClick = add, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+") } } }
         Text("Su historia", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text(Catalog.description(coin), style = MaterialTheme.typography.bodyLarge)
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        val metalDetails = if (Catalog.isSilver(coin)) "Material: plata 0,925\nPeso fino: 1 onza troy\nDiámetro: 37,00 mm\nCalidad: proof\nEmisión máxima: ${if (coin.id == "pla-01") "10 000" else "5 000"} unidades" else "Material: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g" + if (coin.id.startsWith("con-")) "\nEmisión máxima: 10 000 000 unidades" else ""
+        val metalDetails = if (Catalog.isSilver(coin)) "Material: plata 0,925\nPeso fino: 1 onza troy\nDiámetro: 37,00 mm\nCalidad: proof\nEmisión máxima: ${if (coin.id == "pla-01") "10 000" else "5 000"} unidades" else "Material: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g" + if (coin.id.startsWith("con-") || coin.id.startsWith("muj-")) "\nEmisión máxima: 10 000 000 unidades" else ""
         Text("Ámbito: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\n$metalDetails\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
         TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.sourceOf(coin)))) } }) { Text(if (coin.id.startsWith("con-")) "Ver afiche o folleto del BCRP ↗" else "Consultar fuente BCRP ↗") }
     }
