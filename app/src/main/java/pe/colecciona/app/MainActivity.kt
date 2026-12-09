@@ -137,8 +137,8 @@ fun Colecciona(dao: CollectionDao) {
                     }
                     Album(visible, counts, owned, total, query, { query = it }, filter, { filter = it }, screen == Screen.COLLECTION, { selectedId = it.id })
                 }
-                Screen.SCAN -> ComingSoon("Escanear monedas", "El reconocimiento de monedas está en desarrollo. Pronto podrás revisar los resultados antes de agregarlos.", Icons.Default.CameraAlt, "Explorar catálogo") { navigate(Screen.CATALOG) }
-                Screen.PROFILE -> Profile(owned, total, { exporter.launch("colecciona-mi-coleccion.csv") })
+                Screen.SCAN -> ScanScreen(dao)
+                Screen.PROFILE -> Profile(owned, total, { exporter.launch("colecciona-mi-coleccion.csv") }, dao, records)
             }
             notice?.let { message ->
                 Snackbar(modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp), action = { TextButton(onClick = { notice = null }) { Text("Cerrar", color = Gold) } }) { Text(message) }
@@ -154,7 +154,7 @@ private fun Home(owned: Int, total: Int, duplicates: Int, onCatalog: () -> Unit,
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text("¡Bienvenido!", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text("Tu colección de monedas del Perú, siempre contigo.", color = Green) }
         item { ProgressCard(owned, total) }
-        item { Button(onClick = onScan, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(10.dp)); Text("Escanear monedas", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.weight(1f)); Text("Próximamente", style = MaterialTheme.typography.labelSmall) } }
+        item { Button(onClick = onScan, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(10.dp)); Text("Escanear monedas", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.weight(1f)); Text("Registro manual", style = MaterialTheme.typography.labelSmall) } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickCard("Catálogo", "Explora la serie", Icons.Default.Search, Modifier.weight(1f), onCatalog)
@@ -249,7 +249,7 @@ private fun ComingSoon(title: String, description: String, icon: ImageVector, ac
 }
 
 @Composable
-private fun Profile(owned: Int, total: Int, export: () -> Unit) {
+private fun Profile(owned: Int, total: Int, export: () -> Unit, dao: CollectionDao, records: List<CollectionCount>) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tu espacio", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text("Disfruta tu colección sin crear una cuenta.")
@@ -257,6 +257,7 @@ private fun Profile(owned: Int, total: Int, export: () -> Unit) {
         Text("Exportar colección", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Guarda un archivo CSV con los diseños registrados y sus cantidades. Este archivo sirve para consultar tus datos; la restauración aún no está disponible.", style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = export) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Guardar CSV") }
+        BackupControls(dao, records)
         Text("Catálogo inicial basado en información del BCRP.", style = MaterialTheme.typography.bodySmall)
     }
 }
