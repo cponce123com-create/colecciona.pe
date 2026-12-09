@@ -7,15 +7,15 @@ jobs:
   sources:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar referencias
+      - name: Descargar fuentes públicas
         run: |
-          curl -L --max-time 30 'https://3.bp.blogspot.com/-j2-nuH8QKkc/WApWhDE_f-I/AAAAAAAAHxQ/nfkWLQSgAF4oc_eg3qcpmufPqLs1tyafQCLcB/s1600/riquezayorgullo.png' -o lamina.png
-          curl -L --max-time 30 'https://m.peru21.pe/lima/son-26-monedas-s-1-forman-parte-serie-riqueza-orgullo-peru-bcr-fotos-89241-noticia/' -o peru21.html
-          curl -L --max-time 30 'https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/Riqueza-y-Orgullo-del-Peru/machu-picchu.pdf' -o machu.pdf
+          curl -L --max-time 30 'https://www.deperu.com/monedas/templo-de-kotosh.html' -o ejemplo.html
+          curl -L --max-time 30 'https://imgs.deperu.com/dinero/templo-de-kotosh.jpg' -o ejemplo.jpg
+          curl -L --max-time 30 'https://pbs.twimg.com/media/CtoU3ebWcAEzvb2?format=jpg&name=orig' -o original.jpg
       - uses: actions/upload-artifact@v4
         with:
-          name: fuentes-imagenes
+          name: fuentes-hd
           path: |
-            lamina.png
-            peru21.html
-            machu.pdf
+            ejemplo.html
+            ejemplo.jpg
+            original.jpg
