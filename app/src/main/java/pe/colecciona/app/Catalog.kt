@@ -44,7 +44,7 @@ object Catalog {
         "La cerámica Shipibo-Konibo recoge una tradición artística de la Amazonía peruana, reconocida por sus diseños geométricos.",
         "El Arco Parabólico de Tacna es un monumento dedicado a los héroes de la Guerra del Pacífico. Cierra la serie de 26 monedas."
     )
-    val coins = listOf(
+    private val heritageCoins = listOf(
         Coin("rop-01", "Tumi de Oro", "Lambayeque", 2010, 1),
         Coin("rop-02", "Sarcófagos de Karajía", "Amazonas", 2010, 2),
         Coin("rop-03", "Estela de Raimondi", "Áncash", 2010, 3),
@@ -72,4 +72,32 @@ object Catalog {
         Coin("rop-25", "Cerámica Shipibo-Konibo", "Ucayali", 2016, 25),
         Coin("rop-26", "Arco Parabólico", "Tacna", 2016, 26)
     )
+    data class Series(val id: String, val title: String, val expected: Int? = null)
+    val seriesList = listOf(
+        Series("rop", "Riqueza y Orgullo del Perú", 26),
+        Series("rec", "Recursos Naturales del Perú", 3),
+        Series("fau", "Fauna Silvestre Amenazada del Perú", 10),
+        Series("con", "Constructores de la República", 9),
+        Series("muj", "La Mujer en el Proceso de Independencia", 3),
+        Series("cer", "Cerámica Precolombina Peruana", 11)
+    )
+    private fun entries(prefix: String, names: List<Pair<String, Int>>) = names.mapIndexed { i, (name, year) -> Coin("$prefix-${(i + 1).toString().padStart(2, '0')}", name, "Perú", year, i + 1) }
+    val coins = heritageCoins + entries("rec", listOf("La Quinua" to 2013, "La Anchoveta" to 2013, "El Cacao" to 2013)) +
+        entries("fau", listOf("Oso Andino de Anteojos" to 0, "Cocodrilo de Tumbes" to 0, "Cóndor Andino" to 0, "Tapir Andino" to 0, "Pava Aliblanca" to 0, "Jaguar" to 0, "Suri" to 0, "Mono Choro Cola Amarilla" to 0, "Gato Andino" to 0, "Rana Gigante del Titicaca" to 0)) +
+        entries("con", listOf("Juan Pablo Viscardo y Guzmán" to 2020, "Hipólito Unanue y Pavón" to 2021, "Toribio Rodríguez de Mendoza" to 2021, "Manuel Lorenzo de Vidaurre" to 2022, "José Baquíjano y Carrillo" to 2022, "José Faustino Sánchez Carrión" to 2022, "Francisco Xavier de Luna Pizarro" to 2023, "José de la Mar y Cortázar" to 2023, "José Manuel Valdés" to 2023)) +
+        entries("muj", listOf("Heroínas Toledo" to 2020, "Brígida Silva de Ochoa" to 2020, "María Parado de Bellido" to 2020)) +
+        entries("cer", listOf("Período Formativo" to 2024, "Cultura Mochica" to 2024, "Cultura Vicús" to 2025, "Cultura Nasca" to 2025, "Cultura Recuay" to 2026))
+    fun seriesOf(coin: Coin): Series = seriesList.first { it.id == coin.id.substringBefore('-') }
+    fun issueDate(coin: Coin): String = if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
+        "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
+        "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
+        "con-02" -> "19 de mayo de 2021"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
+    }
+    fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id.substringBefore('-')) {
+        "rec" -> "Esta moneda de curso legal destaca ${coin.name.lowercase()}, uno de los recursos naturales del Perú."
+        "fau" -> "Esta moneda de la serie Fauna Silvestre Amenazada promueve la conservación de ${coin.name.lowercase()} y de su entorno natural."
+        "con" -> "La moneda recuerda a ${coin.name}, personaje vinculado al proceso de la independencia del Perú."
+        "muj" -> "La moneda reconoce la participación de ${coin.name} en el proceso de la independencia del Perú."
+        else -> "La moneda presenta un ceramio alusivo a ${coin.name}, como parte de la difusión del patrimonio precolombino peruano."
+    }
 }
