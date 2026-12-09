@@ -19,4 +19,4 @@ Los nombres, regiones y años del catálogo proceden del [BCRP, folleto instituc
 
 ## Fotografía y copia manual
 
-La pestaña Escanear abre la cámara o galería y permite registrar monedas manualmente a partir de la fotografía. Todavía no reconoce ni cuenta monedas automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
+La pestaña Escanear abre la cámara o galería y marca hasta cinco objetos mediante detección experimental en el dispositivo y permite registrar monedas manualmente a partir de la fotografía. Los objetos detectados no son necesariamente monedas; todavía no identifica diseños ni registra cantidades automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
