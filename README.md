@@ -16,3 +16,7 @@ Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Eje
 ## Datos y atribución
 
 Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las imágenes requieren revisión de derechos antes de incorporarse. Véase [plan y referencias](docs/PLAN.md).
+
+## Fotografía y copia manual
+
+La pestaña Escanear abre la cámara o galería y permite registrar monedas manualmente a partir de la fotografía. Todavía no reconoce ni cuenta monedas automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
