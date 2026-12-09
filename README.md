@@ -1,11 +1,11 @@
 # Colecciona.pe
 
-Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. La primera versión incluye los 26 diseños de la serie Riqueza y Orgullo del Perú, con búsqueda, filtros, fichas y cantidades guardadas sin conexión.
+Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. La primera versión incluye los 26 diseños de la serie Riqueza y Orgullo del Perú, con inicio, navegación inferior, búsqueda, filtros, fichas, cantidades guardadas sin conexión y exportación CSV.
 
 ## Estado real
 
-- **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros y progreso por diseño.
-- **Pendiente:** imágenes autorizadas, más series, reconocimiento de monedas, exportación, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
+- **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros, progreso por diseño y exportación de cantidades a CSV.
+- **Pendiente:** imágenes autorizadas, más series, reconocimiento de monedas, restauración de copias, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
 - El enlace a la fuente oficial requiere conexión. La información y el inventario incluidos funcionan sin ella.
 - La colección se guarda en el dispositivo. Desinstalar la app puede eliminarla; no hay respaldo en la nube todavía.
 
