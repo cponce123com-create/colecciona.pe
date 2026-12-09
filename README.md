@@ -5,7 +5,7 @@
 ## Estado real
 
 - **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros, progreso por diseño y exportación de cantidades a CSV.
-- **Pendiente:** imágenes autorizadas, más series, reconocimiento de monedas, restauración de copias, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
+- **Pendiente:** imágenes de mayor resolución, más series, reconocimiento de monedas, restauración de copias, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
 - El enlace a la fuente oficial requiere conexión. La información y el inventario incluidos funcionan sin ella.
 - La colección se guarda en el dispositivo. Desinstalar la app puede eliminarla; no hay respaldo en la nube todavía.
 
@@ -15,7 +15,7 @@ Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Eje
 
 ## Datos y atribución
 
-Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las imágenes requieren revisión de derechos antes de incorporarse. Véase [plan y referencias](docs/PLAN.md).
+Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso se recortaron de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944); la resolución de origen es limitada. Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
 
 ## Fotografía y copia manual
 
