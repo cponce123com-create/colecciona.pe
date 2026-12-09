@@ -1,3 +1,18 @@
 # Colecciona.pe
 
-Proyecto Android de colecciones peruanas.
+Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. La primera versión incluye los 26 diseños de la serie Riqueza y Orgullo del Perú, con búsqueda, filtros, fichas y cantidades guardadas sin conexión.
+
+## Estado real
+
+- **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros y progreso por diseño.
+- **Pendiente:** imágenes autorizadas, más series, reconocimiento de monedas, exportación, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
+- El enlace a la fuente oficial requiere conexión. La información y el inventario incluidos funcionan sin ella.
+- La colección se guarda en el dispositivo. Desinstalar la app puede eliminarla; no hay respaldo en la nube todavía.
+
+## Compilar
+
+Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Ejecutar `./gradlew testDebugUnitTest assembleDebug`. El APK de depuración se genera en `app/build/outputs/apk/debug/`. GitHub Actions ejecuta la misma compilación y adjunta el APK cuando el flujo termina correctamente.
+
+## Datos y atribución
+
+Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las imágenes requieren revisión de derechos antes de incorporarse. Véase [plan y referencias](docs/PLAN.md).

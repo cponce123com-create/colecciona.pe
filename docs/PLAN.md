@@ -1,0 +1,33 @@
+# Plan de trabajo
+
+## Estado de partida
+
+La primera entrega crea una aplicación Android con Kotlin, Compose y Room. Incluye un catálogo local de los 26 diseños de Riqueza y Orgullo del Perú, progreso, búsqueda, filtros y cantidades. Los datos proceden del folleto del BCRP referenciado en el README. La serie de 26 no constituye un catálogo nacional completo. No se han copiado código, fotografías ni modelos de los proyectos consultados.
+
+## Referencias revisadas
+
+- OpenNumismat (GPL-3.0): enfoque de catálogo, ficha y exportación; su repositorio principal es de escritorio. https://github.com/OpenNumismat/open-numismat
+- Coin Collection Android: álbumes, cantidades y faltantes para series estadounidenses. https://github.com/anwilli5/coin-collection-android-US
+- Coin Counter: revisar detecciones y corregir clasificación de monedas. https://github.com/TVycas/Coin-Counter
+- CoinDetector: detección y clasificación por separado. https://github.com/vito-filo/CoinDetector
+- Kolektor (MIT): fichas distintas para monedas y billetes, fotos de ambas caras. https://github.com/marinfrankovic/Kolektor
+- coin-vision (MIT): separación de detección, clasificación y tratamiento de baja confianza. https://github.com/liorboord/coin-vision
+
+Revisar por separado licencias de código, modelos, conjuntos de datos, imágenes y dependencias antes de reutilizarlos. Referencias conceptuales no implican copiar código.
+
+## Fases
+
+1. **Base offline (iniciada):** catálogo con IDs estables, Room, búsqueda, progreso y registro manual. Completar pruebas de dispositivo, accesibilidad, migraciones, imágenes autorizadas, fichas históricas y más series verificadas.
+2. **Inventario completo:** ejemplares individuales, variantes, notas, duplicados, fotos y exportación/restauración probada sin red.
+3. **Escáner offline:** recopilar fotos autorizadas de monedas peruanas, etiquetar y dividir los datos por ejemplar y condiciones; entrenar, evaluar detección y clasificación por clase; admitir desconocidas; mostrar resultados para confirmación; probar rendimiento y errores en dispositivos reales. No prometer precisión sin evaluación.
+4. **Servicio online:** diseñar autenticación opcional, API y almacenamiento; cola transaccional de operaciones con identificadores únicos, reintentos idempotentes, versiones, bajas lógicas y resolución de conflictos; pruebas de dos dispositivos y restauración. Ningún respaldo existe hasta completar esta fase.
+5. **Catálogo actualizable:** panel de revisión, trazabilidad de fuentes, versiones y paquetes descargables offline, permisos de imágenes y actualización segura.
+6. **Ampliación:** billetes y otras categorías, múltiples álbumes, comunidad e intercambios; cada categoría requiere fuentes y evaluación propias.
+
+## Criterios de aceptación prioritarios
+
+- El catálogo incluido y la colección funcionan en modo avión y sobreviven a reinicios.
+- Ninguna cantidad puede ser negativa; añadir y quitar actualiza los indicadores.
+- El usuario conoce que la colección permanece solo en el dispositivo hasta activar una sincronización real.
+- El escáner no guarda resultados dudosos sin confirmación; sus métricas se documentan sobre datos no usados para entrenar.
+- La sincronización nunca marca como respaldado un cambio que no haya sido confirmado por el servidor.
