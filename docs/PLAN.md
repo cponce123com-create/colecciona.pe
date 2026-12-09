@@ -37,3 +37,7 @@ Revisar por separado licencias de código, modelos, conjuntos de datos, imágene
 - La pestaña Escanear permite capturar o elegir una fotografía y asignar manualmente diseños, revisar cantidades y confirmar el lote. No detecta monedas ni realiza clasificación automática; la fotografía es temporal y no se carga a un servidor.
 - El perfil permite exportar e importar una copia JSON versionada mediante el selector de documentos de Android, incluyendo proveedores de nube disponibles. Restaurar reemplaza la colección solo después de confirmación. Esto es una copia manual, no sincronización automática, cuenta, ni resolución de conflictos.
 - Las imágenes oficiales de monedas modernas requieren verificar derechos y autorización de uso antes de redistribuirlas; el enlace al BCRP sigue disponible. No se usan ilustraciones como fotografías auténticas.
+
+## Avance: detección local experimental
+
+La cámara o galería envía la imagen al detector genérico de ML Kit en el dispositivo. Marca hasta cinco objetos; no garantiza que sean monedas, puede omitirlos o incluir otros objetos y no identifica diseños. El usuario selecciona y confirma las piezas manualmente. Se requiere una evaluación con fotos reales, un detector especializado y un clasificador entrenado para monedas peruanas antes de anunciar identificación automática. Las fuentes oficiales se mantienen enlazadas; la recopilación de imágenes sigue pendiente de obtener archivos verificables y atribución individual.
