@@ -12,6 +12,10 @@ class CatalogTest {
         assertTrue(Catalog.isSilver(Catalog.coins.single { it.id == "bic-01" }))
         assertTrue(!Catalog.isSilver(Catalog.coins.single { it.id == "rop-01" }))
         assertEquals(26, Catalog.dates.size)
+        val founders = Catalog.coins.filter { it.id.startsWith("con-") }
+        assertEquals(9, founders.size)
+        assertTrue(founders.all { !Catalog.issueDate(it).contains("verificar") && Catalog.sourceOf(it).contains("bcrp.gob.pe") })
+        assertEquals("13 de diciembre de 2023", Catalog.issueDate(founders.last()))
         assertEquals("30 de noviembre de 2010", Catalog.dates[2])
         assertEquals(26, Catalog.descriptions.size)
         assertEquals(2015, Catalog.coins.single { it.id == "rop-22" }.year)

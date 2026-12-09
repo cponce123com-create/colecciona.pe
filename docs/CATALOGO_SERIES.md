@@ -11,3 +11,8 @@ Las monedas históricas de Riqueza conservan sus identificadores y su inventario
 ## Ampliación: plata
 
 Se agregaron nueve diseños de plata del programa Bicentenario y seis emisiones adicionales documentadas. Las nueve del Bicentenario figuran en la Revista Moneda n.º 200 del BCRP: https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf. Las fichas de plata diferencian aleación 0,925, peso fino de una onza troy, diámetro de 37 mm y acabado proof. Las del programa tienen una emisión máxima de 5 000 unidades; el Centenario del BCRP tiene una emisión máxima de 10 000 según la Circular 0007-2022-BCRP. Las imágenes y fechas exactas no verificadas se indican como pendientes. Este lote no es un inventario exhaustivo de todas las emisiones peruanas.
+
+
+## Folletos: Constructores de la República
+
+Se revisaron las nueve fichas con las circulares y folletos del BCRP; se incorporaron fechas, biografías resumidas, 10 millones de unidades por diseño y enlaces individuales. La imagen de Toribio Rodríguez de Mendoza se recortó del afiche institucional de la tienda del BCRP: https://tiendavirtual.bcrp.gob.pe/tiendabcrp/modules/homeslider/images/df2eff4cf185876c5be94e4ccfefcff6.png. Las otras ocho fotografías de la serie siguen pendientes.
