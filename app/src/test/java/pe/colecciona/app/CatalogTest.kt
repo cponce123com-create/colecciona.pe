@@ -8,6 +8,7 @@ class CatalogTest {
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
         assertEquals(26, Catalog.coins.size)
         assertEquals(26, Catalog.dates.size)
+        assertEquals("30 de noviembre de 2010", Catalog.dates[2])
         assertEquals(26, Catalog.descriptions.size)
         assertEquals(2015, Catalog.coins.single { it.id == "rop-22" }.year)
         assertEquals(2015, Catalog.coins.single { it.id == "rop-23" }.year)

@@ -1,0 +1,13 @@
+# Fuentes y revisión de Riqueza y Orgullo del Perú
+
+## Imágenes
+
+La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en su tamaño original de 1656 × 630 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las fotos alojadas en sitios de terceros no se incluyen sin verificar sus derechos.
+
+## Corrección documental
+
+- Estela de Raimondi: la [Circular 043-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-043-2010-BCRP.pdf) y la [nota informativa del 1 de diciembre](https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2010/Nota-Informativa-BCRP-2010-12-01.pdf) indican 30 de noviembre de 2010. Otra [pieza divulgativa](https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/Riqueza-y-Orgullo-del-Peru/Estela-de-Raimondi.pdf) muestra 24 de noviembre. Se usa la fecha de la circular y la nota posterior.
+- Huarautambo y Cerámica Vicús: la [Memoria 2015](https://www.bcrp.gob.pe/docs/Publicaciones/Memoria/2015/memoria-bcrp-2015-6.pdf) las incluye entre las emisiones de ese año.
+- Características comunes: [folleto BCRP](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf), serie Riqueza y Orgullo. La emisión máxima se debe añadir solo con respaldo individual: varía entre diseños.
+
+El catálogo aporta un resumen cultural y los datos disponibles; el reverso mostrado no sustituye una fotografía de cada ejemplar ni permite certificar autenticidad. Las fechas restantes requieren continuar su contraste individual con las circulares pertinentes; no se considera una auditoría documental exhaustiva completada.

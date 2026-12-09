@@ -8,7 +8,7 @@ object Catalog {
     const val source = "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     // Dates of circulation; distinct from the year engraved on an individual specimen.
     val dates = listOf(
-        "24 de marzo de 2010", "22 de julio de 2010", "24 de noviembre de 2010",
+        "24 de marzo de 2010", "22 de julio de 2010", "30 de noviembre de 2010",
         "23 de febrero de 2011", "20 de mayo de 2011", "15 de julio de 2011", "23 de noviembre de 2011",
         "21 de marzo de 2012", "3 de julio de 2012", "3 de octubre de 2012", "5 de diciembre de 2012",
         "20 de marzo de 2013", "22 de mayo de 2013", "12 de septiembre de 2013", "26 de noviembre de 2013",

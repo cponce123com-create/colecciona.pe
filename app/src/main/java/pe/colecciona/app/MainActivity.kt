@@ -12,6 +12,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.*
@@ -230,13 +237,17 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
 }
 
 
+// Los 26 recortes conservan el orden de emisión en una cuadrícula de cinco columnas.
 @Composable
 private fun CoinPhoto(coin: Coin, size: Int) {
-    val context = LocalContext.current
-    val name = "coin_" + coin.number.toString().padStart(2, '0')
-    val resource = remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
-    if (resource != 0) Image(painterResource(resource), contentDescription = "Moneda ${coin.name}", contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp))
-    else CoinMark(coin.number.toString(), size)
+    val source = ImageBitmap.imageResource(R.drawable.bcrp_lamina_original)
+    val index = coin.number - 1
+    val x = (index % 5) * 100
+    val y = (index / 5) * 100
+    val description = "Moneda ${coin.name}, imagen del BCRP"
+    Canvas(Modifier.size(size.dp).semantics { contentDescription = description }) {
+        drawImage(source, srcOffset = IntOffset(x, y), srcSize = IntSize(100, 100), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()))
+    }
 }
 
 @Composable
@@ -253,7 +264,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         Text("Su historia", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text(Catalog.descriptions[coin.number - 1], style = MaterialTheme.typography.bodyLarge)
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        Text("Región: ${coin.region}\nPuesta en circulación: ${Catalog.dates[coin.number - 1]}\nDenominación: S/ 1\nMaterial: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
+        Text("Región: ${coin.region}\nPuesta en circulación: ${Catalog.dates[coin.number - 1]}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\nMaterial: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
         TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.source))) } }) { Text("Consultar fuente BCRP ↗") }
     }
 }

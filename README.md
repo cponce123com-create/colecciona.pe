@@ -15,7 +15,7 @@ Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Eje
 
 ## Datos y atribución
 
-Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso se recortaron de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944); la resolución de origen es limitada. Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
+Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso proceden de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944), recuperada en su resolución original de 1656 × 630 píxeles. Cada moneda ocupa aproximadamente 100 × 100 píxeles, por lo que el detalle ampliado sigue siendo limitado. La fecha de la Estela de Raimondi se contrastó con la [Circular 043-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-043-2010-BCRP.pdf). Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
 
 ## Fotografía y copia manual
 
