@@ -1,0 +1,14 @@
+name: Fuentes oficiales
+on:
+  push:
+    paths: ['.github/workflows/fuente-figuras.yml']
+jobs:
+  fuentes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener lámina institucional
+        run: curl -fL --max-time 35 'https://pbs.twimg.com/media/Eqdd3F4WMAIrbtT?format=jpg&name=orig' -o mujeres.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lamina-bcrp
+          path: mujeres.jpg
