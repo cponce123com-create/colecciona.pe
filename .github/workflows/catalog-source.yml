@@ -1,0 +1,16 @@
+name: Fuente del catálogo
+on:
+  push:
+    paths:
+      - .github/workflows/catalog-source.yml
+  workflow_dispatch:
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar folleto oficial
+        run: curl --fail --location --retry 3 --output bcrp.pdf https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogo-fuente-bcrp
+          path: bcrp.pdf
