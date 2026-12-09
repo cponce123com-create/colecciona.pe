@@ -31,3 +31,9 @@ Revisar por separado licencias de código, modelos, conjuntos de datos, imágene
 - El usuario conoce que la colección permanece solo en el dispositivo hasta activar una sincronización real.
 - El escáner no guarda resultados dudosos sin confirmación; sus métricas se documentan sobre datos no usados para entrenar.
 - La sincronización nunca marca como respaldado un cambio que no haya sido confirmado por el servidor.
+
+## Avance: fotografía y copia de seguridad
+
+- La pestaña Escanear permite capturar o elegir una fotografía y asignar manualmente diseños, revisar cantidades y confirmar el lote. No detecta monedas ni realiza clasificación automática; la fotografía es temporal y no se carga a un servidor.
+- El perfil permite exportar e importar una copia JSON versionada mediante el selector de documentos de Android, incluyendo proveedores de nube disponibles. Restaurar reemplaza la colección solo después de confirmación. Esto es una copia manual, no sincronización automática, cuenta, ni resolución de conflictos.
+- Las imágenes oficiales de monedas modernas requieren verificar derechos y autorización de uso antes de redistribuirlas; el enlace al BCRP sigue disponible. No se usan ilustraciones como fotografías auténticas.
