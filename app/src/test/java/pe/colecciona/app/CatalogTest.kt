@@ -5,6 +5,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogTest {
+    @Test fun incompleteSeriesUsesTheExpectedTotal() {
+        val ceramics = Catalog.seriesList.single { it.id == "cer" }
+        assertEquals(11, Catalog.progressDenominator(ceramics, 5))
+        assertEquals(12, Catalog.progressDenominator(ceramics, 12))
+        assertEquals(0, Catalog.progressDenominator(Catalog.Series("empty", "Vacía"), 0))
+    }
+    @Test fun resourcesAreLinkedToTheirOfficialCircular() {
+        val coins = Catalog.coins.filter { it.id.startsWith("rec-") }
+        assertEquals(3, coins.size)
+        assertTrue(coins.all { Catalog.issueDate(it) == "24 de julio de 2013" })
+        assertTrue(coins.all { Catalog.sourceOf(it).endsWith("circular-029-2013-bcrp.pdf") })
+    }
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
         assertEquals(71, Catalog.coins.size)
         assertEquals(listOf(26, 3, 10, 9, 3, 5, 9, 6), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })

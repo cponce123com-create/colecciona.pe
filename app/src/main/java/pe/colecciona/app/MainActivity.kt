@@ -217,9 +217,9 @@ private fun Home(owned: Int, total: Int, duplicates: Int, onCatalog: () -> Unit,
                     Column(Modifier.weight(1f)) {
                         Text(series.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = Ink)
                         Spacer(Modifier.height(3.dp))
-                        Text("$got de ${members.size} diseños", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        Text("$got de ${Catalog.progressDenominator(series, members.size)} diseños", style = MaterialTheme.typography.labelSmall, color = Muted)
                         if (series.expected != null && series.expected > members.size) Text("${members.size} incluidos · serie prevista: ${series.expected}", style = MaterialTheme.typography.labelSmall, color = Muted)
-                        LinearProgressIndicator(progress = { if (members.isEmpty()) 0f else got.toFloat() / members.size }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(5.dp).clip(CircleShape), color = Green, trackColor = Sand)
+                        LinearProgressIndicator(progress = { if (Catalog.progressDenominator(series, members.size) == 0) 0f else got.toFloat() / Catalog.progressDenominator(series, members.size) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(5.dp).clip(CircleShape), color = Green, trackColor = Sand)
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = Muted)
                 }
@@ -239,7 +239,7 @@ private fun ProgressCard(owned: Int, total: Int) {
                 Text("TU PROGRESO", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(5.dp))
                 Text("$owned / $count", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                Text("diseños en tu colección", color = Color(0xFFD4E0D4), style = MaterialTheme.typography.bodySmall)
+                Text("diseños de los incluidos en la app", color = Color(0xFFD4E0D4), style = MaterialTheme.typography.bodySmall)
             }
             Box(Modifier.size(72.dp).background(Color(0xFF486D51), CircleShape).border(1.dp, Gold.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { CoinPhoto(Catalog.coins.first(), 62) }
         }
@@ -278,8 +278,11 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
         Spacer(Modifier.height(8.dp))
         val current = Catalog.coins.filter { seriesId == "all" || Catalog.seriesOf(it).id == seriesId }
         val seriesOwned = current.count { (counts[it.id] ?: 0) > 0 }
-        Text("$seriesOwned/${current.size} diseños · $total monedas en total", style = MaterialTheme.typography.labelMedium, color = Green)
-        LinearProgressIndicator(progress = { if (current.isEmpty()) 0f else seriesOwned.toFloat() / current.size }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp), color = Green, trackColor = Color(0xFFDECDAE))
+        val chosenSeries = Catalog.seriesList.firstOrNull { it.id == seriesId }
+        val denominator = if (chosenSeries == null) current.size else Catalog.progressDenominator(chosenSeries, current.size)
+        Text("$seriesOwned/$denominator diseños · $total monedas en total", style = MaterialTheme.typography.labelMedium, color = Green)
+        if (denominator > current.size) Text("${current.size} fichas disponibles · ${denominator - current.size} aún no incluidas", style = MaterialTheme.typography.labelSmall, color = Muted)
+        LinearProgressIndicator(progress = { if (denominator == 0) 0f else seriesOwned.toFloat() / denominator }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp), color = Green, trackColor = Color(0xFFDECDAE))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { FilterChip(selected = seriesId == "all", onClick = { selectSeries("all") }, label = { Text("Todas las series") }) }
             items(Catalog.seriesList, key = { it.id }) { series -> FilterChip(selected = seriesId == series.id, onClick = { selectSeries(series.id) }, label = { Text(series.title) }) }
@@ -291,7 +294,7 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
                 Icon(Icons.Default.Search, null, tint = Green, modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(8.dp))
                 Text(if (filter == "Repetidas") "Todavía no tienes monedas repetidas" else if (filter == "Tengo") "Aún no has agregado monedas" else "No encontramos monedas con esos filtros", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { setQuery(""); setFilter("Todas") }) { Text("Ver todas las monedas") }
+                TextButton(onClick = { setQuery(""); setFilter("Todas"); selectSeries("all") }) { Text("Ver todas las monedas") }
             }
         }
         LazyVerticalGrid(columns = GridCells.Adaptive(115.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {

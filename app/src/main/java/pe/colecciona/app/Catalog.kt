@@ -93,14 +93,21 @@ object Catalog {
         entries("pla", listOf("Centenario del Banco Central de Reserva del Perú" to 2022, "Bicentenario del nacimiento de Antonio Raimondi" to 2024, "Centenario de la reincorporación de Tarata" to 2025, "Bicentenario del Diario Oficial El Peruano" to 2025, "Bicentenario del Colegio Nacional de Ciencias del Cusco" to 2025, "Bicentenario de relaciones diplomáticas Perú y Estados Unidos" to 2026))
     fun seriesOf(coin: Coin): Series = seriesList.first { it.id == coin.id.substringBefore('-') }
     fun issueDate(coin: Coin): String = if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
+        "rec-01", "rec-02", "rec-03" -> "24 de julio de 2013"
         "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
         "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
-        "bic-01" -> "Julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "Octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "Octubre de 2024"; "bic-09" -> "Diciembre de 2024";
+        "bic-01" -> "27 de julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "Octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "31 de octubre de 2024"; "bic-09" -> "5 de diciembre de 2024";
         "muj-01", "muj-02", "muj-03" -> "30 de diciembre de 2020";
         "con-01" -> "9 de octubre de 2020"; "con-02" -> "19 de mayo de 2021"; "con-03" -> "10 de noviembre de 2021"; "con-04" -> "4 de mayo de 2022"; "con-05", "con-06" -> "21 de diciembre de 2022"; "con-07" -> "10 de mayo de 2023"; "con-08" -> "19 de septiembre de 2023"; "con-09" -> "13 de diciembre de 2023"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
+    fun progressDenominator(series: Series, included: Int): Int = maxOf(series.expected ?: included, included)
     fun isSilver(coin: Coin): Boolean = coin.id.startsWith("bic-") || coin.id.startsWith("pla-")
     fun sourceOf(coin: Coin): String = when (coin.id) {
+        "rec-01", "rec-02", "rec-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf"
+        "cer-01" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-01-periodo-formativo-afiche.pdf"
+        "cer-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2025/circular-0012-2025-bcrp.pdf"
+        "cer-04" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-04-cultura-nasca-afiche.pdf"
+        "bic-01" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0018-2021-bcrp.pdf"
         "muj-01", "muj-02", "muj-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2020/circular-0037-2020-bcrp.pdf"
         "con-01" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-1-jpvg-afiche.pdf"
         "con-02" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-2-huyp-afiche.pdf"
@@ -120,6 +127,9 @@ object Catalog {
         else -> if (coin.id.startsWith("bic-")) "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf" else source
     }
     fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
+        "cer-01" -> "El reverso representa una vasija de tradición Chavín del período formativo, con rostro felínico y asa decorada. La pieza fue recuperada por Julio C. Tello."
+        "cer-03" -> "El reverso presenta un ceramio Vicús en forma de pato crestado, con cuerpo globular, asa puente y decoración de líneas onduladas."
+        "cer-04" -> "La moneda representa una pieza de cerámica Nasca, tradición de la costa sur reconocida por su variedad de formas y su policromía."
         "muj-01" -> "Cleofé Ramos de Toledo y sus hijas María e Higinia participaron en la defensa de Concepción, en la sierra central, durante la Independencia. La moneda presenta a las tres heroínas."
         "muj-02" -> "Brígida Silva de Ochoa colaboró con la causa independentista compartiendo información con los patriotas en Lima. Su retrato aparece en el reverso de esta moneda."
         "muj-03" -> "María Parado de Bellido colaboró con las montoneras independentistas en Ayacucho. Fue ejecutada en 1822 tras negarse a revelar información sobre los patriotas."

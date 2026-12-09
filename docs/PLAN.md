@@ -41,3 +41,7 @@ Revisar por separado licencias de código, modelos, conjuntos de datos, imágene
 ## Avance: detección local experimental
 
 La cámara o galería envía la imagen al detector genérico de ML Kit en el dispositivo. Marca hasta cinco objetos; no garantiza que sean monedas, puede omitirlos o incluir otros objetos y no identifica diseños. El usuario selecciona y confirma las piezas manualmente. Se requiere una evaluación con fotos reales, un detector especializado y un clasificador entrenado para monedas peruanas antes de anunciar identificación automática. Las fuentes oficiales se mantienen enlazadas; la recopilación de imágenes sigue pendiente de obtener archivos verificables y atribución individual.
+
+## Avance de corrección
+
+El progreso de una serie con total conocido usa ese total, incluso si aún faltan fichas en la app. La captura usa un archivo temporal en caché con acceso limitado, lectura reducida a 2048 píxeles y corrección de orientación EXIF; el reconocimiento del diseño continúa siendo manual. La búsqueda de la fotografía incluye todas las fichas, regiones y series, sin limitarse a ocho resultados. La sincronización, un modelo validado, las imágenes faltantes y el inventario completo continúan pendientes.

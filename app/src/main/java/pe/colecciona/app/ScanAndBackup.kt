@@ -2,6 +2,12 @@ package pe.colecciona.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -33,19 +39,42 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.text.Normalizer
+
+private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Imagen inválida" }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+    val orientation = runCatching { context.contentResolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) } }.getOrNull()
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postRotate(90f); matrix.postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postRotate(270f); matrix.postScale(-1f, 1f) }
+    }
+    return if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
+}
 
 @Composable
 fun ScanScreen(dao: CollectionDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selected by remember { mutableStateOf<Coin?>(null) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(listOf<String>()) }
     var saved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
+    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()) }
     DisposableEffect(detector) { onDispose { detector.close() } }
     LaunchedEffect(bitmap) {
@@ -56,28 +85,42 @@ fun ScanScreen(dao: CollectionDao) {
             detector.process(InputImage.fromBitmap(photo, 0))
                 .addOnSuccessListener { objects -> if (bitmap === photo) { rectangles = objects.map { Rect(it.boundingBox) }; detecting = false } }
                 .addOnFailureListener { if (bitmap === photo) { error = "No se pudo analizar la foto. Puedes registrar las monedas manualmente."; detecting = false } }
+        } else detecting = false
+    }
+    fun loadImage(uri: Uri, deleteAfter: Boolean = false) {
+        scope.launch {
+            try {
+                val image = withContext(Dispatchers.IO) { readPhoto(context, uri) }
+                if (image == null) error = "No se pudo abrir la imagen." else {
+                    bitmap = image; pending = emptyList(); query = ""; saved = false; error = null
+                }
+            } catch (_: Exception) { error = "No se pudo abrir la imagen." }
+            finally {
+                if (deleteAfter) runCatching { context.contentResolver.delete(uri, null, null) }
+            }
         }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { photo ->
-        if (photo != null) { bitmap = photo; pending = emptyList(); selected = null; saved = false }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val uri = cameraUri?.let(Uri::parse)
+        cameraUri = null
+        if (uri != null) {
+            if (success) loadImage(uri, deleteAfter = true)
+            else runCatching { context.contentResolver.delete(uri, null, null) }
+        }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                val image = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        val options = BitmapFactory.Options().apply { inSampleSize = 4 }
-                        BitmapFactory.decodeStream(input, null, options)
-                    }
-                }
-                if (image == null) error = "No se pudo abrir la imagen." else { bitmap = image; pending = emptyList(); selected = null; saved = false }
-            } catch (_: Exception) { error = "No se pudo abrir la imagen." }
-        }
+        if (uri != null) loadImage(uri)
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Fotografía y registro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         item { Text("Toma una foto con las monedas separadas. Detectamos objetos en la imagen; verifica cada resultado y selecciona el diseño manualmente.") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { camera.launch(null) }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }; OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") } } }
+        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { try {
+            val directory = File(context.cacheDir, "scan").apply { mkdirs() }
+            val file = File.createTempFile("coin_", ".jpg", directory)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            cameraUri = uri.toString()
+            camera.launch(uri)
+        } catch (_: Exception) { error = "No se pudo abrir la cámara." } }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }; OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") } } }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         bitmap?.let { image ->
             item {
@@ -93,10 +136,13 @@ fun ScanScreen(dao: CollectionDao) {
                 Text(if (detecting) "Analizando imagen…" else "Objetos detectados: ${rectangles.size} (máximo 5). Comprueba cuáles son monedas; el diseño aún se elige manualmente.", style = MaterialTheme.typography.bodySmall)
             }
             item { Text("Selecciona un diseño por cada moneda visible", fontWeight = FontWeight.SemiBold) }
-            item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar diseño") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            val choices = Catalog.coins.filter { it.name.contains(query, true) || it.region.contains(query, true) }.take(8)
+            item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar moneda, región o serie") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            fun searchable(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+            val term = searchable(query.trim())
+            val choices = Catalog.coins.filter { searchable(it.name).contains(term) || searchable(it.region).contains(term) || searchable(Catalog.seriesOf(it).title).contains(term) }
+            item { Text("${choices.size} diseños disponibles", style = MaterialTheme.typography.labelSmall) }
             items(choices, key = { it.id }) { coin ->
-                OutlinedButton(onClick = { selected = coin; pending = pending + coin.id; saved = false }, modifier = Modifier.fillMaxWidth()) { Text("+ ${coin.name} · ${coin.region}") }
+                OutlinedButton(onClick = { pending = pending + coin.id; saved = false }, modifier = Modifier.fillMaxWidth()) { Text("+ ${coin.name} · ${coin.region}") }
             }
             item { Text("Por agregar: ${pending.size}", fontWeight = FontWeight.Bold) }
             items(pending.groupingBy { it }.eachCount().entries.toList(), key = { it.key }) { entry ->

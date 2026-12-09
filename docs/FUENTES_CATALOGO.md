@@ -11,3 +11,11 @@ La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta
 - Características comunes: [folleto BCRP](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf), serie Riqueza y Orgullo. La emisión máxima se debe añadir solo con respaldo individual: varía entre diseños.
 
 El catálogo aporta un resumen cultural y los datos disponibles; el reverso mostrado no sustituye una fotografía de cada ejemplar ni permite certificar autenticidad. Las fechas restantes requieren continuar su contraste individual con las circulares pertinentes; no se considera una auditoría documental exhaustiva completada.
+
+## Revisión adicional
+
+- Recursos Naturales: [Circular 029-2013-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf), puesta en circulación conjunta el 24 de julio de 2013.
+- Cerámica: [afiche Período Formativo](https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-01-periodo-formativo-afiche.pdf), [circular Vicús](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2025/circular-0012-2025-bcrp.pdf), y [afiche Nasca](https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-04-cultura-nasca-afiche.pdf).
+- Plata del Bicentenario: [Circular 0018-2021-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0018-2021-bcrp.pdf), puesta en circulación de la moneda Proclamación el 27 de julio de 2021. Para Junín, Corte Suprema y Ayacucho, véase [Memoria 2024](https://www.bcrp.gob.pe/docs/Publicaciones/Memoria/2024/memoria-bcrp-2024-6.pdf).
+
+El material visual y los datos aún no están completos. Las fichas sin imagen permanecen identificadas como pendientes; no se sustituye una moneda real con imágenes generadas.

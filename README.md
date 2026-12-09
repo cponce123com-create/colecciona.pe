@@ -5,7 +5,7 @@
 ## Estado real
 
 - **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros, progreso por diseño y exportación de cantidades a CSV.
-- **Pendiente:** imágenes de mayor resolución, más series, reconocimiento de monedas, restauración de copias, cuenta, servidor, respaldo y sincronización. No se simula ninguna de estas funciones.
+- **Pendiente:** imágenes de mayor resolución, más series, reconocimiento de monedas, cuenta, servidor y sincronización automática. No se simula ninguna de estas funciones.
 - El enlace a la fuente oficial requiere conexión. La información y el inventario incluidos funcionan sin ella.
 - La colección se guarda en el dispositivo. Desinstalar la app puede eliminarla; no hay respaldo en la nube todavía.
 
