@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +61,9 @@ private val Green = Color(0xFF1E4030)
 private val Gold = Color(0xFFDBC083)
 private val Cream = Color(0xFFF8F2E5)
 private val Sand = Color(0xFFF0E4CE)
+private val Paper = Color(0xFFFFFBF3)
+private val Ink = Color(0xFF29372E)
+private val Muted = Color(0xFF6C756B)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,7 +127,16 @@ fun Colecciona(dao: CollectionDao) {
         containerColor = Cream,
         topBar = {
             TopAppBar(
-                title = { Column { Text(if (selected != null) "Ficha de moneda" else if (screen == Screen.HOME) "Colecciona.pe" else screen.label, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); if (screen == Screen.HOME && selected == null) Text("Tu colección cuenta historias", style = MaterialTheme.typography.labelSmall, color = Gold) } },
+                title = { Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (screen == Screen.HOME && selected == null) {
+                        Box(Modifier.size(38.dp).background(Gold, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Star, null, tint = Green, modifier = Modifier.size(21.dp)) }
+                        Spacer(Modifier.width(11.dp))
+                    }
+                    Column {
+                        Text(if (selected != null) "Ficha de moneda" else if (screen == Screen.HOME) "Colecciona.pe" else screen.label, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                        if (screen == Screen.HOME && selected == null) Text("MONEDAS CON HISTORIA", style = MaterialTheme.typography.labelSmall, color = Gold)
+                    }
+                } },
                 navigationIcon = { if (selected != null) IconButton(onClick = { selectedId = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Green, titleContentColor = Color.White, navigationIconContentColor = Color.White)
             )
@@ -163,49 +177,76 @@ private fun normalize(value: String): String = Normalizer.normalize(value, Norma
 
 @Composable
 private fun Home(owned: Int, total: Int, duplicates: Int, onCatalog: () -> Unit, onCollection: () -> Unit, onScan: () -> Unit, counts: Map<String, Int>, openSeries: (String) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("¡Bienvenido!", style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text("Tu colección de monedas del Perú, siempre contigo.", color = Green, style = MaterialTheme.typography.bodyMedium) }
+    LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("TU COLECCIÓN, TU HISTORIA", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94763F), fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("¡Bienvenido!", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Descubre y guarda un pedacito del Perú.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
         item { ProgressCard(owned, total) }
-        item { Button(onClick = onScan, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(10.dp)); Text("Escanear monedas", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.weight(1f)); Text("Registro manual", style = MaterialTheme.typography.labelSmall) } }
+        item {
+            Button(onClick = onScan, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)) {
+                Icon(Icons.Default.CameraAlt, null, tint = Gold); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) { Text("Escanear monedas", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold); Text("Fotografía y registra tu colección", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD5E1D5)) }
+                Icon(Icons.Default.ChevronRight, null)
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickCard("Catálogo", "Explora la serie", Icons.Default.Search, Modifier.weight(1f), onCatalog)
+                QuickCard("Catálogo", "Explora las monedas", Icons.Default.Search, Modifier.weight(1f), onCatalog)
                 QuickCard("Mi colección", "$duplicates repetidas", Icons.AutoMirrored.Filled.List, Modifier.weight(1f), onCollection)
             }
         }
-        item { Text("Tu álbum peruano", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Tus series", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Ink); Text("Cada moneda tiene una historia", style = MaterialTheme.typography.bodySmall, color = Muted) }
+                TextButton(onClick = onCollection) { Text("Ver todas") }
+            }
+        }
         items(Catalog.seriesList, key = { it.id }) { series ->
             val members = Catalog.coins.filter { Catalog.seriesOf(it).id == series.id }
             val got = members.count { (counts[it.id] ?: 0) > 0 }
-            Card(onClick = { openSeries(series.id) }, colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(18.dp)) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (series.id == "rop") CoinPhoto(Catalog.coins[5], 56) else CoinMark("S/ 1", 56)
-                    Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) {
-                        Text(series.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text("$got / ${members.size} diseños registrados", style = MaterialTheme.typography.bodySmall)
-                        if (series.expected != null && series.expected > members.size) Text("${members.size} incluidos · serie prevista de ${series.expected}", style = MaterialTheme.typography.labelSmall)
-                        LinearProgressIndicator(progress = { if (members.isEmpty()) 0f else got.toFloat() / members.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), color = Green, trackColor = Color(0xFFDECDAE))
-                    }; Icon(Icons.Default.ChevronRight, "Abrir serie")
+            Card(onClick = { openSeries(series.id) }, colors = CardDefaults.cardColors(containerColor = Paper), border = BorderStroke(1.dp, Color(0xFFE9DFCD)), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(64.dp).background(Sand, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        val cover = members.firstOrNull { it.id.startsWith("rop-") || it.id.startsWith("muj-") || it.id == "con-03" }
+                        if (cover != null) CoinPhoto(cover, 54) else Icon(Icons.Default.CollectionsBookmark, null, tint = Color(0xFF987C47), modifier = Modifier.size(27.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(series.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = Ink)
+                        Spacer(Modifier.height(3.dp))
+                        Text("$got de ${members.size} diseños", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        if (series.expected != null && series.expected > members.size) Text("${members.size} incluidos · serie prevista: ${series.expected}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        LinearProgressIndicator(progress = { if (members.isEmpty()) 0f else got.toFloat() / members.size }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(5.dp).clip(CircleShape), color = Green, trackColor = Sand)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = Muted)
                 }
             }
         }
-        item { Text("Guardado en este dispositivo. Respaldo en línea próximamente.", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray) }
+        item { Text("Tu colección se guarda en este dispositivo.", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
 
 @Composable
 private fun ProgressCard(owned: Int, total: Int) {
-    Card(colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(22.dp)) {
-        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoinPhoto(Catalog.coins[0], 84)
-            Spacer(Modifier.width(18.dp))
+    val count = Catalog.coins.size
+    val progress = if (count == 0) 0f else owned.toFloat() / count
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF315A43), Color(0xFF173A2B)))).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("TU PROGRESO", color = Green, style = MaterialTheme.typography.labelMedium)
-                Text("$owned / ${Catalog.coins.size}", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                Text("diseños · $total monedas", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(10.dp)); LinearProgressIndicator(progress = { owned.toFloat() / Catalog.coins.size }, modifier = Modifier.fillMaxWidth(), color = Green, trackColor = Color(0xFFDECDAE))
+                Text("TU PROGRESO", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                Text("$owned / $count", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                Text("diseños en tu colección", color = Color(0xFFD4E0D4), style = MaterialTheme.typography.bodySmall)
             }
+            Box(Modifier.size(72.dp).background(Color(0xFF486D51), CircleShape).border(1.dp, Gold.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { CoinPhoto(Catalog.coins.first(), 62) }
         }
+        Spacer(Modifier.height(16.dp))
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Gold, trackColor = Color.White.copy(alpha = .2f))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("$total monedas registradas", color = Color(0xFFD4E0D4), style = MaterialTheme.typography.labelSmall); Text("${(progress * 100).toInt()} %", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -218,8 +259,12 @@ private fun CoinMark(text: String, size: Int) {
 
 @Composable
 private fun QuickCard(title: String, subtitle: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = modifier, colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(14.dp)) { Icon(icon, null, tint = Green); Spacer(Modifier.height(8.dp)); Text(title, fontWeight = FontWeight.Bold); Text(subtitle, style = MaterialTheme.typography.bodySmall) }
+    Card(onClick = onClick, modifier = modifier, colors = CardDefaults.cardColors(containerColor = Paper), border = BorderStroke(1.dp, Color(0xFFE9DFCD)), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(Sand, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Green, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Ink); Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Muted) }
+        }
     }
 }
 
@@ -252,12 +297,12 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
         LazyVerticalGrid(columns = GridCells.Adaptive(115.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             gridItems(coins, key = { it.id }) { coin ->
                 val qty = counts[coin.id] ?: 0
-                Card(onClick = { open(coin) }, colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CoinPhoto(coin, 88); Spacer(Modifier.height(6.dp))
+                Card(onClick = { open(coin) }, colors = CardDefaults.cardColors(containerColor = Paper), border = BorderStroke(1.dp, Color(0xFFE9DFCD)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().background(Cream, RoundedCornerShape(14.dp)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) { CoinPhoto(coin, 88) }; Spacer(Modifier.height(8.dp))
                         Text(coin.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, minLines = 2, style = MaterialTheme.typography.bodyMedium)
                         Text(if (coin.year > 0) "${coin.region} · ${coin.year}" else "Año por verificar", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                        Text(if (qty > 0) "Tienes $qty" else "Te falta", color = Green, style = MaterialTheme.typography.labelMedium)
+                        Text(if (qty > 0) "✓  Tienes $qty" else "Por conseguir", color = if (qty > 0) Green else Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
                         if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && coin.id != "con-03") Text("Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
                 }
@@ -300,7 +345,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
     var enlarged by remember { mutableStateOf(false) }
     if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240); Text(if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.fillMaxWidth().height(190.dp).background(Sand, RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 160) }
+        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Sand, Paper)), RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 176) }
         Text(if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
         Text(coin.name, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text("${Catalog.seriesOf(coin).title} · N.º ${coin.number}", color = Green)
