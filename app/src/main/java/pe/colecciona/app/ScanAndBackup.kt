@@ -5,6 +5,17 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import android.graphics.Rect
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.objects.ObjectDetection
+import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +44,20 @@ fun ScanScreen(dao: CollectionDao) {
     var pending by remember { mutableStateOf(listOf<String>()) }
     var saved by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
+    var detecting by remember { mutableStateOf(false) }
+    val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()) }
+    DisposableEffect(detector) { onDispose { detector.close() } }
+    LaunchedEffect(bitmap) {
+        rectangles = emptyList()
+        val photo = bitmap
+        if (photo != null) {
+            detecting = true
+            detector.process(InputImage.fromBitmap(photo, 0))
+                .addOnSuccessListener { objects -> if (bitmap === photo) { rectangles = objects.map { Rect(it.boundingBox) }; detecting = false } }
+                .addOnFailureListener { if (bitmap === photo) { error = "No se pudo analizar la foto. Puedes registrar las monedas manualmente."; detecting = false } }
+        }
+    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { photo ->
         if (photo != null) { bitmap = photo; pending = emptyList(); selected = null; saved = false }
     }
@@ -51,11 +76,22 @@ fun ScanScreen(dao: CollectionDao) {
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Fotografía y registro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        item { Text("Toma una foto o elige una imagen. Por ahora identifica cada moneda manualmente; el reconocimiento automático aún está en desarrollo.") }
+        item { Text("Toma una foto con las monedas separadas. Detectamos objetos en la imagen; verifica cada resultado y selecciona el diseño manualmente.") }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { camera.launch(null) }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }; OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") } } }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         bitmap?.let { image ->
-            item { Image(image.asImageBitmap(), contentDescription = "Fotografía seleccionada", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) }
+            item {
+                Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val scale = minOf(size.width / image.width, size.height / image.height)
+                        val x = (size.width - image.width * scale) / 2f
+                        val y = (size.height - image.height * scale) / 2f
+                        drawImage(image.asImageBitmap(), dstOffset = androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((image.width * scale).toInt(), (image.height * scale).toInt()))
+                        rectangles.forEach { rect -> drawRect(Color(0xFFFFD66F), topLeft = Offset(x + rect.left * scale, y + rect.top * scale), size = Size(rect.width() * scale, rect.height() * scale), style = Stroke(width = 3.dp.toPx())) }
+                    }
+                }
+                Text(if (detecting) "Analizando imagen…" else "Objetos detectados: ${rectangles.size} (máximo 5). Comprueba cuáles son monedas; el diseño aún se elige manualmente.", style = MaterialTheme.typography.bodySmall)
+            }
             item { Text("Selecciona un diseño por cada moneda visible", fontWeight = FontWeight.SemiBold) }
             item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar diseño") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
             val choices = Catalog.coins.filter { it.name.contains(query, true) || it.region.contains(query, true) }.take(8)
