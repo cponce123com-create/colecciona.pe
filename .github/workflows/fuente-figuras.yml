@@ -6,9 +6,11 @@ jobs:
   fuentes:
     runs-on: ubuntu-latest
     steps:
-      - name: Obtener lámina institucional
-        run: curl -fL --max-time 35 'https://pbs.twimg.com/media/Eqdd3F4WMAIrbtT?format=jpg&name=orig' -o mujeres.jpg
+      - name: Obtener listado oficial
+        run: |
+          curl -L --max-time 30 'https://tiendavirtual.bcrp.gob.pe/tiendabcrp/buscar?controller=search&s=constructores' -o buscar.html
+          curl -L --max-time 30 'https://tiendavirtual.bcrp.gob.pe/tiendabcrp/' -o inicio.html
       - uses: actions/upload-artifact@v4
         with:
-          name: lamina-bcrp
-          path: mujeres.jpg
+          name: tienda-bcrp
+          path: '*.html'
