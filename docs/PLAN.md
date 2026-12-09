@@ -2,7 +2,7 @@
 
 ## Estado de partida
 
-La primera entrega crea una aplicación Android con Kotlin, Compose y Room. Incluye un catálogo local de los 26 diseños de Riqueza y Orgullo del Perú, progreso, búsqueda, filtros y cantidades. Los datos proceden del folleto del BCRP referenciado en el README. La serie de 26 no constituye un catálogo nacional completo. No se han copiado código, fotografías ni modelos de los proyectos consultados.
+La primera entrega crea una aplicación Android con Kotlin, Compose y Room. Incluye un catálogo local de los 26 diseños de Riqueza y Orgullo del Perú, progreso, búsqueda, filtros, cantidades, navegación rediseñada y exportación CSV. Los datos proceden del folleto del BCRP referenciado en el README. La serie de 26 no constituye un catálogo nacional completo. No se han copiado código, fotografías ni modelos de los proyectos consultados.
 
 ## Referencias revisadas
 
@@ -18,7 +18,7 @@ Revisar por separado licencias de código, modelos, conjuntos de datos, imágene
 ## Fases
 
 1. **Base offline (iniciada):** catálogo con IDs estables, Room, búsqueda, progreso y registro manual. Completar pruebas de dispositivo, accesibilidad, migraciones, imágenes autorizadas, fichas históricas y más series verificadas.
-2. **Inventario completo:** ejemplares individuales, variantes, notas, duplicados, fotos y exportación/restauración probada sin red.
+2. **Inventario completo:** ejemplares individuales, variantes, notas, duplicados, fotos y restauración probada sin red; ya existe exportación CSV de cantidades.
 3. **Escáner offline:** recopilar fotos autorizadas de monedas peruanas, etiquetar y dividir los datos por ejemplar y condiciones; entrenar, evaluar detección y clasificación por clase; admitir desconocidas; mostrar resultados para confirmación; probar rendimiento y errores en dispositivos reales. No prometer precisión sin evaluación.
 4. **Servicio online:** diseñar autenticación opcional, API y almacenamiento; cola transaccional de operaciones con identificadores únicos, reintentos idempotentes, versiones, bajas lógicas y resolución de conflictos; pruebas de dos dispositivos y restauración. Ningún respaldo existe hasta completar esta fase.
 5. **Catálogo actualizable:** panel de revisión, trazabilidad de fuentes, versiones y paquetes descargables offline, permisos de imágenes y actualización segura.
