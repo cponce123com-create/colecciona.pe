@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
 import kotlin.math.sqrt
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /** Experimental visual comparison. It neither validates a coin nor guarantees a classification. */
 internal object CoinMatcher {
@@ -26,6 +29,35 @@ internal object CoinMatcher {
     fun rotate90(input: IntArray): IntArray {
         require(input.size == side * side)
         return IntArray(input.size) { i -> input[(side - 1 - i % side) * side + i / side] }
+    }
+
+    // Compare the centre of the coin at several angles and small translations.
+    // This is an uncalibrated heuristic, not a measure of identity or authenticity.
+    fun alignedCorrelation(reference: IntArray, photo: IntArray): Double {
+        require(reference.size == side * side && photo.size == side * side)
+        var best = -1.0
+        val centre = (side - 1) / 2.0
+        for (step in 0 until 12) {
+            val angle = step * Math.PI / 6.0
+            val c = cos(angle); val s = sin(angle)
+            for (dy in -1..1) for (dx in -1..1) {
+                var n = 0; var sx = 0.0; var sy = 0.0; var sxx = 0.0; var syy = 0.0; var sxy = 0.0
+                for (y in 1 until side - 1) for (x in 1 until side - 1) {
+                    val xx = x - centre; val yy = y - centre
+                    if (xx * xx + yy * yy > 36.0) continue
+                    val px = (centre + xx * c - yy * s + dx).roundToInt()
+                    val py = (centre + xx * s + yy * c + dy).roundToInt()
+                    if (px !in 0 until side || py !in 0 until side) continue
+                    val a = reference[y * side + x].toDouble(); val b = photo[py * side + px].toDouble()
+                    n++; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b
+                }
+                if (n > 2) {
+                    val denom = sqrt((sxx - sx * sx / n).coerceAtLeast(0.0) * (syy - sy * sy / n).coerceAtLeast(0.0))
+                    if (denom > 0.0) best = maxOf(best, (sxy - sx * sy / n) / denom)
+                }
+            }
+        }
+        return best
     }
 
     private fun sample(bitmap: Bitmap, bounds: Rect): IntArray? {
@@ -67,9 +99,7 @@ internal object CoinMatcher {
             return boxes.mapIndexedNotNull { index, rect ->
                 val crop = sample(photo, rect) ?: return@mapIndexedNotNull null
                 val scores = templates.map { (id, template) ->
-                    var rotated = crop; var best = -1.0
-                    repeat(4) { best = maxOf(best, correlation(template, rotated)); rotated = rotate90(rotated) }
-                    Suggestion(id, best)
+                    Suggestion(id, alignedCorrelation(template, crop))
                 }.groupBy { it.coinId }.map { (_, matches) -> matches.maxBy { it.similarity } }.sortedByDescending { it.similarity }
                 val best = scores.firstOrNull() ?: return@mapIndexedNotNull null
                 val next = scores.getOrNull(1)?.similarity ?: 0.0

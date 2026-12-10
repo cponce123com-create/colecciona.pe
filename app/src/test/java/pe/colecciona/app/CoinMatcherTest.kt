@@ -11,6 +11,16 @@ class CoinMatcherTest {
         assertEquals(1.0, CoinMatcher.correlation(sample, brighter), .00001)
         assertEquals(0.0, CoinMatcher.correlation(sample, IntArray(256) { 10 }), .0)
     }
+    @Test fun alignmentRecognizesRotationAndSmallTranslation() {
+        val original = IntArray(256) { (it * 71 + it * it * 13) % 251 }
+        val turned = CoinMatcher.rotate90(original)
+        val shifted = IntArray(256) { index ->
+            val x = index % 16; val y = index / 16
+            if (x > 0) original[y * 16 + x - 1] else 0
+        }
+        assertTrue(CoinMatcher.alignedCorrelation(original, turned) > .99)
+        assertTrue(CoinMatcher.alignedCorrelation(original, shifted) > .99)
+    }
     @Test fun fourRotationsRestoreImage() {
         val sample = IntArray(256) { it }
         var rotated = sample
