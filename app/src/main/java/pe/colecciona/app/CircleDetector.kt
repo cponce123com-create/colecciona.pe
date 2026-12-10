@@ -19,7 +19,7 @@ internal object CircleDetector {
         val sn = DoubleArray(samples) { sin(2 * PI * it / samples) }
         var best: Circle? = null
         var bestScore = 0.0
-        val step = (shortest / 20).coerceAtLeast(2)
+        val step = (shortest / 40).coerceAtLeast(2)
         val minRadius = shortest / 5
         val maxRadius = shortest * 46 / 100
         for (radius in minRadius..maxRadius step step) {
