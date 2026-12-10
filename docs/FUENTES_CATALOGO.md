@@ -90,3 +90,7 @@ El [folleto institucional del BCRP](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/f
 ## Lote de recursos, personajes y fauna
 
 La Circular 0029-2013-BCRP detalla las tres monedas de Recursos Naturales y su fecha de circulación. El afiche de la Revista Moneda 186 detalla las tres monedas de La Mujer y su emisión máxima por diseño. Los documentos individuales de Fauna incorporados para el oso andino, la pava aliblanca, el jaguar, el suri y el gato andino se enlazan desde sus respectivas fichas. Una fecha no se deduce del año de acuñación.
+
+## Contraste adicional de emisiones
+
+La Revista Moneda 196 documenta especificaciones y emisión máxima por moneda de las series Constructores y La Mujer. Los afiches y circulares individuales respaldan las fichas actualizadas de fauna, cerámica y patrimonio. Para la Estela de Raimondi se prioriza la fecha del 30 de noviembre de 2010 de la Circular 043-2010-BCRP, pues un afiche anuncia el 24 de noviembre. La ficha Cerámica Vicús de Riqueza (`rop-23`) registra 12 millones, según su propio afiche; no se confunde con Cultura Vicús de Cerámica Precolombina (`cer-03`). Cultura Recuay cita información del Diario Oficial El Peruano.
