@@ -1,10 +1,7 @@
-name: Android unit tests
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+name: Android APK de prueba
+on: [push, workflow_dispatch]
 jobs:
-  unit-tests:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,4 +13,9 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew testDebugUnitTest
+      - run: ./gradlew testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Colecciona-pe-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
