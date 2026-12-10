@@ -74,6 +74,21 @@ internal object CoinMatcher {
         return pixels
     }
 
+    fun loadLearned(context: Context): List<Pair<String, IntArray>> = CoinReferences.files(context).mapNotNull { file ->
+        val image = BitmapFactory.decodeFile(file.absolutePath) ?: return@mapNotNull null
+        try { sample(image, Rect(0, 0, image.width, image.height))?.let { CoinReferences.coinId(file) to it } }
+        finally { image.recycle() }
+    }
+
+    fun matchLearned(photo: Bitmap, rect: Rect, templates: List<Pair<String, IntArray>>): Suggestion? {
+        val crop = sample(photo, rect) ?: return null
+        val scores = templates.map { (id, template) -> Suggestion(id, alignedCorrelation(template, crop)) }
+            .groupBy { it.coinId }.map { (_, values) -> values.maxBy { it.similarity } }.sortedByDescending { it.similarity }
+        val best = scores.firstOrNull() ?: return null
+        val second = scores.getOrNull(1)?.similarity ?: -1.0
+        return if (best.similarity >= .62 && best.similarity - second >= .02) best else null
+    }
+
     fun suggest(context: Context, photo: Bitmap, boxes: List<Rect>, learnedOnly: Boolean = false): Map<Int, Suggestion> {
         val heritage = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_lamina_original) ?: return emptyMap()
         val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
@@ -104,7 +119,7 @@ internal object CoinMatcher {
                 val best = scores.firstOrNull() ?: return@mapIndexedNotNull null
                 val next = scores.getOrNull(1)?.similarity ?: 0.0
                 // Conservative heuristic, not a calibrated probability. Always require user confirmation.
-                if (best.similarity >= .86 && best.similarity - next >= .04) index to best else null
+                if (best.similarity >= (if (learnedOnly) .62 else .86) && best.similarity - next >= (if (learnedOnly) .02 else .04)) index to best else null
             }.toMap()
         } finally { heritage.recycle(); women?.recycle(); toribio?.recycle() }
     }

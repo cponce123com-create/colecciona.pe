@@ -70,7 +70,7 @@ fun ScanScreen(dao: CollectionDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var live by remember { mutableStateOf(false) }
-    if (live) { LiveCoinScanner(dao, onClose = { live = false }); return }
+    var captureMode by remember { mutableStateOf(false) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(listOf<String>()) }
@@ -86,6 +86,13 @@ fun ScanScreen(dao: CollectionDao) {
     var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    if (live) {
+        LiveCoinScanner(dao, captureMode, onClose = { live = false }, onCapture = { photo ->
+            bitmap = photo; pending = emptyList(); assigned = emptyMap(); selectedObject = null
+            query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = true; live = false
+        })
+        return
+    }
     val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()) }
     DisposableEffect(detector) { onDispose { detector.close() } }
     LaunchedEffect(bitmap) {
@@ -134,16 +141,13 @@ fun ScanScreen(dao: CollectionDao) {
         if (uri != null) loadImage(uri)
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Button(onClick = { live = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Reconocer con cámara en vivo") } }
+        item { Button(onClick = { captureMode = false; live = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Reconocer con cámara en vivo") } }
         item { Text("Fotografía y registro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         item { Text("Toma una foto con las monedas separadas. Detectamos objetos en la imagen; verifica cada resultado y selecciona el diseño manualmente.") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { try {
-            val directory = File(context.cacheDir, "scan").apply { mkdirs() }
-            val file = File.createTempFile("coin_", ".jpg", directory)
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-            cameraUri = uri.toString()
-            camera.launch(uri)
-        } catch (_: Exception) { error = "No se pudo abrir la cámara." } }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }; OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") } } }
+        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { captureMode = true; live = true }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }
+            OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") }
+        } }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         referenceMessage?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
         bitmap?.let { image ->
