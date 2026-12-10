@@ -27,3 +27,9 @@ Se añadieron cuatro monedas de plata: [450 años de la primera moneda acuñada 
 ## Fauna: lote de diez imágenes
 
 La lámina de Fauna Silvestre procede de [Colecciones chéveres, diciembre de 2019](https://coleccionescheveres.blogspot.com/2019/12/numismatica-2010-2019-pe.html). El archivo de origen mide 1200 × 1175 píxeles y muestra las diez piezas; cada región de la moneda mide aproximadamente 252 × 252 píxeles. Se conservó la lámina completa y se codificó en WebP; la app presenta los recortes sin alterar la identificación. Son imágenes de referencia, no fotografías de alta resolución. La página no indica una licencia explícita para la compilación; la procedencia está identificada y **su autorización de redistribución queda pendiente de verificar antes de una publicación pública**.
+
+## Doce fichas: Constructores y Recursos Naturales
+
+Las nueve imágenes de Constructores y las tres de Recursos Naturales se obtuvieron de las fichas individuales de [Colecciones chéveres](https://coleccionescheveres.blogspot.com/2021/05/coleccion-constructores-de-la-republica-bicentenario.html), que menciona al BCRP como fuente. Cada archivo conserva ambas caras; en el catálogo se muestra el reverso (izquierda), con aproximadamente 428–430 píxeles de ancho. Se cotejó visualmente cada motivo y el orden de los identificadores. La app incorpora el enlace a cada ficha de origen; las fotografías personales siguen teniendo prioridad si el usuario ya las guardó.
+
+La fuente consultada no declara una licencia expresa para estos archivos ni demuestra por sí sola que las fotografías o composiciones sean de dominio público. La autorización de redistribución sigue pendiente de verificar antes de una publicación pública.

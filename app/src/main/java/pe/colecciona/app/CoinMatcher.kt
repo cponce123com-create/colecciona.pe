@@ -121,6 +121,14 @@ internal object CoinMatcher {
                 }
                 sample(img, rect)?.let { templates += coin.id to it }
             }
+            if (!learnedOnly) Catalog.coins.forEach { coin ->
+                val pair = PairImages.get(coin) ?: return@forEach
+                val img = BitmapFactory.decodeResource(context.resources, pair.resource) ?: return@forEach
+                try {
+                    val side = minOf(img.width / 2, img.height)
+                    sample(img, Rect(0, 0, side, side))?.let { templates += coin.id to it }
+                } finally { img.recycle() }
+            }
             CoinReferences.files(context).forEach { file ->
                 val img = BitmapFactory.decodeFile(file.absolutePath) ?: return@forEach
                 try { sample(img, Rect(0, 0, img.width, img.height))?.let { templates += CoinReferences.coinId(file) to it } }

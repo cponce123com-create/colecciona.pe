@@ -211,7 +211,7 @@ private fun Home(owned: Int, total: Int, duplicates: Int, onCatalog: () -> Unit,
             Card(onClick = { openSeries(series.id) }, colors = CardDefaults.cardColors(containerColor = Paper), border = BorderStroke(1.dp, Color(0xFFE9DFCD)), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(64.dp).background(Sand, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                        val cover = members.firstOrNull { it.id.startsWith("rop-") || it.id.startsWith("muj-") || it.id.startsWith("fau-") || it.id == "con-03" }
+                        val cover = members.firstOrNull { it.id.startsWith("rop-") || it.id.startsWith("muj-") || it.id.startsWith("fau-") || PairImages.get(it) != null }
                         if (cover != null) CoinPhoto(cover, 54) else Icon(Icons.Default.CollectionsBookmark, null, tint = Color(0xFF987C47), modifier = Modifier.size(27.dp))
                     }
                     Spacer(Modifier.width(12.dp))
@@ -307,7 +307,7 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
                         Text(coin.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, minLines = 2, style = MaterialTheme.typography.bodyMedium)
                         Text(if (coin.year > 0) "${coin.region} · ${coin.year}" else "Año por verificar", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                         Text(if (qty > 0) "✓  Tienes $qty" else "Por conseguir", color = if (qty > 0) Green else Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                        if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && !coin.id.startsWith("fau-") && coin.id != "con-03") Text(if (CoinReferences.first(LocalContext.current, coin.id) != null) "Tu foto" else "Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && !coin.id.startsWith("fau-") && PairImages.get(coin) == null) Text(if (CoinReferences.first(LocalContext.current, coin.id) != null) "Tu foto" else "Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -318,11 +318,21 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
 
 // Los 26 recortes conservan el orden de emisión en una cuadrícula de cinco columnas.
 @Composable
-private fun CoinPhoto(coin: Coin, size: Int) {
+private fun CoinPhoto(coin: Coin, size: Int, preferPersonal: Boolean = true) {
     val context = LocalContext.current
     val personal = remember(coin.id) { CoinReferences.first(context, coin.id)?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } }
-    if (personal != null) {
+    if (personal != null && preferPersonal) {
         Image(bitmap = personal.asImageBitmap(), contentDescription = "Tu foto de ${coin.name}", contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(CircleShape))
+        return
+    }
+    val pair = PairImages.get(coin)
+    if (pair != null) {
+        val source = ImageBitmap.imageResource(pair.resource)
+        val side = minOf(source.width / 2, source.height)
+        val description = "Moneda ${coin.name}, imagen de referencia"
+        Canvas(Modifier.size(size.dp).clip(CircleShape).semantics { contentDescription = description }) {
+            drawImage(source, srcOffset = IntOffset(0, 0), srcSize = IntSize(side, side), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()))
+        }
         return
     }
     val fauna = FaunaImages.box(coin)
@@ -362,10 +372,14 @@ private fun CoinPhoto(coin: Coin, size: Int) {
 private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () -> Unit) {
     val context = LocalContext.current
     var enlarged by remember { mutableStateOf(false) }
-    if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240); Text(if (CoinReferences.first(context, coin.id) != null) "Tu foto guardada en este dispositivo" else if (coin.id.startsWith("fau-")) "Imagen de referencia de Colecciones chéveres" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
+    var showPersonal by remember(coin.id) { mutableStateOf(true) }
+    val hasPersonal = remember(coin.id) { CoinReferences.first(context, coin.id) != null }
+    val hasReference = PairImages.get(coin) != null || FaunaImages.box(coin) != null || coin.id.startsWith("rop-") || coin.id.startsWith("muj-")
+    if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240, showPersonal); Text(if (hasPersonal && showPersonal) "Tu foto guardada en este dispositivo" else if (coin.id.startsWith("fau-") || PairImages.get(coin) != null) "Imagen de referencia de Colecciones chéveres" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Sand, Paper)), RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 176) }
-        Text(if (CoinReferences.first(context, coin.id) != null) "Tu foto · toca para ampliar" else if (coin.id.startsWith("fau-")) "Imagen de referencia · toca para ampliar" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
+        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Sand, Paper)), RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 176, showPersonal) }
+        Text(if (hasPersonal && showPersonal) "Tu foto · toca para ampliar" else if (coin.id.startsWith("fau-") || PairImages.get(coin) != null) "Imagen de referencia · toca para ampliar" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = Color.DarkGray)
+        if (hasPersonal && hasReference) TextButton(onClick = { showPersonal = !showPersonal }) { Text(if (showPersonal) "Ver imagen de referencia" else "Ver mi foto") }
         Text(coin.name, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text("${Catalog.seriesOf(coin).title} · N.º ${coin.number}", color = Green)
         Card(colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(16.dp)) { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("En mi colección", fontWeight = FontWeight.Bold); Text(if (quantity == 0) "Aún no la tienes" else "$quantity ejemplares", style = MaterialTheme.typography.bodySmall) }; OutlinedButton(onClick = remove, enabled = quantity > 0, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("−") }; Text("$quantity", modifier = Modifier.padding(horizontal = 12.dp)); Button(onClick = add, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+") } } }
@@ -374,6 +388,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         val metalDetails = if (Catalog.isSilver(coin)) "Material: plata 0,925\nPeso fino: 1 onza troy\nDiámetro: 37,00 mm\nCalidad: proof\nEmisión máxima: ${if (coin.id == "pla-01") "10 000" else "5 000"} unidades" else "Material: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g" + if (coin.id.startsWith("con-") || coin.id.startsWith("muj-")) "\nEmisión máxima: 10 000 000 unidades" else ""
         Text("Ámbito: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\n$metalDetails\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
+        PairImages.get(coin)?.let { pair -> TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pair.source))) } }) { Text("Fuente de la imagen: Colecciones chéveres ↗") } }
         if (coin.id.startsWith("fau-")) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FaunaImages.source))) } }) { Text("Fuente de la imagen: Colecciones chéveres ↗") }
         TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.sourceOf(coin)))) } }) { Text(if (coin.id.startsWith("con-")) "Ver afiche o folleto del BCRP ↗" else "Consultar fuente BCRP ↗") }
     }
