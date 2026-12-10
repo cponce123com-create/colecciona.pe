@@ -22,3 +22,5 @@ No se dispone de un dispositivo conectado ni de mediciones comparables antes/des
 ## Optimización posterior
 
 Se precalculan los desplazamientos radiales por radio en lugar de recalcularlos en cada centro, manteniendo la búsqueda y los umbrales. Además, si Android devuelve el mismo bitmap para un recorte completo, se hace una copia antes de que el analizador libere el original. Falta medir tiempo y memoria en dispositivos reales; no se afirma una mejora cuantitativa.
+
+Las coordenadas de las 324 transformaciones de correlación ahora se calculan una vez y se reutilizan. Una prueba compara el resultado con la implementación original usando imágenes sintéticas, incluyendo superficies uniformes. El cambio no convierte el comparador en un modelo entrenado ni garantiza mayor precisión; la latencia debe medirse en el teléfono.
