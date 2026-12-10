@@ -122,13 +122,13 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         if (!disposed.get() && !paused.get()) { liveCandidates = candidates; liveStable = stable }
                                     }
                                     val manual = !captureMode && reviewRequested.getAndSet(false)
-                                    if (manual && stable && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
+                                    if (manual && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
                                         val crop = photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte")
                                         ContextCompat.getMainExecutor(context).execute {
                                             if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
                                         }
-                                    } else if (manual && !stable) {
-                                        ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay una coincidencia estable. Ajusta el enfoque y la iluminación, o registra la moneda manualmente." }
+                                    } else if (manual && candidates.isEmpty()) {
+                                        ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay candidatos disponibles. Comprueba las referencias o registra la moneda manualmente." }
                                     }
                                     failures = 0
                                 } finally {
@@ -170,12 +170,12 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         }
         Text(if (captureMode) "Encaja una moneda en el círculo y toca Enfocar si lo necesitas." else "Centra y enfoca la moneda. Revisa las opciones antes de agregarla.", style = MaterialTheme.typography.bodySmall)
         if (!captureMode && granted && match == null && referenceCount > 0) {
-            Text(if (liveStable) "Posibles coincidencias" else "Buscando una coincidencia estable…", style = MaterialTheme.typography.titleSmall)
+            Text(if (liveStable) "Sugerencias visuales" else "Sugerencias visuales inestables", style = MaterialTheme.typography.titleSmall)
             liveCandidates.take(3).forEach { candidate ->
                 val name = Catalog.coins.firstOrNull { it.id == candidate.coinId }?.name
-                if (name != null) Text("$name · ${SimilarityDisplay.percent(candidate.similarity)} % de similitud", style = MaterialTheme.typography.labelSmall)
+                if (name != null) Text("$name · sugerencia sin calibrar", style = MaterialTheme.typography.labelSmall)
             }
-            Text("Similitud visual, no probabilidad ni identificación confirmada.", style = MaterialTheme.typography.labelSmall)
+            Text("Compara las imágenes: el reconocimiento aún no está calibrado.", style = MaterialTheme.typography.labelSmall)
         }
         if (!captureMode && granted && !referencesLoaded) Text("Cargando imágenes de referencia…", style = MaterialTheme.typography.bodySmall)
         if (!captureMode && granted && referencesLoaded && referenceCount == 0) Text("No se pudieron cargar imágenes de referencia. Prueba cerrar y abrir la cámara.", color = MaterialTheme.colorScheme.error)
@@ -217,7 +217,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         if (captureMode && granted && error == null) Button(onClick = { captureRequested.set(true) }, modifier = Modifier.fillMaxWidth()) { Text("Tomar foto dentro del círculo") }
         if (!captureMode && granted && match == null && referenceCount > 0) {
             Text("Mantén la moneda centrada; revisa solo si las opciones coinciden.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, enabled = liveStable, modifier = Modifier.fillMaxWidth()) { Text("Revisar coincidencia") }
+            OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, enabled = liveCandidates.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Revisar coincidencia") }
         }
         val current = match
         if (current != null) {
@@ -225,7 +225,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             current.candidates.forEach { suggestion ->
                 val candidate = Catalog.coins.firstOrNull { it.id == suggestion.coinId }
                 if (candidate != null) {
-                    FilterChip(selected = chosenId == candidate.id, onClick = { chosenId = candidate.id }, label = { Text("${candidate.name} · ${SimilarityDisplay.percent(suggestion.similarity)} %") })
+                    FilterChip(selected = chosenId == candidate.id, onClick = { chosenId = candidate.id }, label = { Text(candidate.name) })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

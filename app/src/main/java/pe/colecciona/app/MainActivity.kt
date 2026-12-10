@@ -451,6 +451,14 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
 
 @Composable
 private fun Profile(owned: Int, total: Int, export: () -> Unit, dao: CollectionDao, records: List<CollectionCount>) {
+    var showReferences by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val revision by CoinReferences.revision.collectAsState()
+    val photos by produceState<List<java.io.File>>(emptyList(), revision) { value = withContext(Dispatchers.IO) { CoinReferences.files(context).sortedBy { it.name } } }
+    var deleteTarget by remember { mutableStateOf<java.io.File?>(null) }
+    deleteTarget?.let { file ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Eliminar foto de referencia") }, text = { Text("Se eliminará esta foto guardada en el dispositivo.") }, confirmButton = { TextButton(onClick = { CoinReferences.delete(context, file); deleteTarget = null }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } })
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tu espacio", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text("Disfruta tu colección sin crear una cuenta.")
@@ -458,6 +466,25 @@ private fun Profile(owned: Int, total: Int, export: () -> Unit, dao: CollectionD
         Text("Exportar colección", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Guarda un archivo CSV con los diseños registrados y sus cantidades. Este archivo sirve para consultar tus datos; la restauración aún no está disponible.", style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = export) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Guardar CSV") }
+        OutlinedButton(onClick = { showReferences = !showReferences }) { Text(if (showReferences) "Ocultar mis fotos de referencia" else "Mis fotos de referencia (${photos.size})") }
+        if (showReferences) {
+            if (photos.isEmpty()) Text("Aún no tienes fotos de referencia guardadas.")
+            photos.forEach { file ->
+                val id = CoinReferences.coinId(file)
+                val coin = Catalog.coins.firstOrNull { it.id == id }
+                val image by produceState<android.graphics.Bitmap?>(null, file.path) { value = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(file.path) } }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            image?.let { Image(it.asImageBitmap(), contentDescription = "Foto de referencia de ${coin?.name ?: id}", modifier = Modifier.size(64.dp).clip(CircleShape), contentScale = ContentScale.Crop) }
+                            Spacer(Modifier.width(12.dp))
+                            Text(coin?.name ?: id, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Row { TextButton(onClick = { CoinReferences.setPrimary(context, file) }) { Text("Usar como principal") }; TextButton(onClick = { deleteTarget = file }) { Text("Eliminar") } }
+                    }
+                }
+            }
+        }
         BackupControls(dao, records)
         PeriodicBackupControls()
         Text("Catálogo inicial basado en información del BCRP.", style = MaterialTheme.typography.bodySmall)
