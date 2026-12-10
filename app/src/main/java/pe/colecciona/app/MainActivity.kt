@@ -396,7 +396,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         if (visualDetails.isEmpty()) {
             Text("Ficha visual detallada pendiente de revisión.", style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text("Observaciones de la imagen de referencia; no son detecciones del escáner.", style = MaterialTheme.typography.bodySmall)
+            Text(if (visualDetails.size < 50) "Ficha parcial: ${visualDetails.size} observaciones disponibles. Faltan datos por verificar." else "Observaciones de la imagen de referencia; no son detecciones del escáner.", style = MaterialTheme.typography.bodySmall)
             visualDetails.forEachIndexed { index, detail -> Text("${index + 1}. $detail", style = MaterialTheme.typography.bodyMedium) }
         }
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
