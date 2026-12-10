@@ -74,6 +74,8 @@ fun ScanScreen(dao: CollectionDao) {
     var pending by remember { mutableStateOf(listOf<String>()) }
     var assigned by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var selectedObject by remember { mutableStateOf<Int?>(null) }
+    var suggestions by remember { mutableStateOf<Map<Int, CoinMatcher.Suggestion>>(emptyMap()) }
+    var matching by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -91,6 +93,17 @@ fun ScanScreen(dao: CollectionDao) {
                 .addOnSuccessListener { objects -> if (bitmap === photo) { rectangles = objects.map { Rect(it.boundingBox) }; detecting = false } }
                 .addOnFailureListener { if (bitmap === photo) { error = "No se pudo analizar la foto. Puedes registrar las monedas manualmente."; detecting = false } }
         } else detecting = false
+    }
+    LaunchedEffect(bitmap, rectangles) {
+        suggestions = emptyMap()
+        val photo = bitmap
+        if (photo != null && rectangles.isNotEmpty()) {
+            matching = true
+            try { suggestions = withContext(Dispatchers.Default) { CoinMatcher.suggest(context, photo, rectangles.toList()) } }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { suggestions = emptyMap() }
+            finally { matching = false }
+        } else matching = false
     }
     fun loadImage(uri: Uri, deleteAfter: Boolean = false) {
         scope.launch {
@@ -154,6 +167,16 @@ fun ScanScreen(dao: CollectionDao) {
                         items(rectangles.size) { index ->
                             val name = assigned[index]?.let { id -> Catalog.coins.firstOrNull { it.id == id }?.name }
                             FilterChip(selected = selectedObject == index, onClick = { selectedObject = if (selectedObject == index) null else index }, label = { Text(if (name == null) "Objeto ${index + 1}" else "${index + 1}: $name") })
+                        }
+                    }
+                }
+                item { Text(if (matching) "Buscando coincidencias visuales…" else "Sugerencias experimentales basadas en imágenes disponibles; pueden fallar. Verifica cada diseño antes de agregarlo.", style = MaterialTheme.typography.bodySmall) }
+                items(suggestions.toSortedMap().entries.toList(), key = { "suggestion-${it.key}" }) { entry ->
+                    val coin = Catalog.coins.firstOrNull { it.id == entry.value.coinId }
+                    if (coin != null && assigned[entry.key] == null) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Objeto ${entry.key + 1}: ¿${coin.name}?", Modifier.weight(1f))
+                            TextButton(onClick = { assigned = assigned + (entry.key to coin.id); selectedObject = null; saved = false }) { Text("Elegir") }
                         }
                     }
                 }

@@ -379,6 +379,7 @@ private fun Profile(owned: Int, total: Int, export: () -> Unit, dao: CollectionD
         Text("Guarda un archivo CSV con los diseños registrados y sus cantidades. Este archivo sirve para consultar tus datos; la restauración aún no está disponible.", style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = export) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Guardar CSV") }
         BackupControls(dao, records)
+        PeriodicBackupControls()
         Text("Catálogo inicial basado en información del BCRP.", style = MaterialTheme.typography.bodySmall)
     }
 }

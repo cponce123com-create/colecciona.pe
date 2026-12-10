@@ -45,3 +45,9 @@ La cámara o galería envía la imagen al detector genérico de ML Kit en el dis
 ## Avance de corrección
 
 El progreso de una serie con total conocido usa ese total, incluso si aún faltan fichas en la app. La captura usa un archivo temporal en caché con acceso limitado, lectura reducida a 2048 píxeles y corrección de orientación EXIF; el reconocimiento del diseño continúa siendo manual. La búsqueda de la fotografía incluye todas las fichas, regiones y series, sin limitarse a ocho resultados. La sincronización, un modelo validado, las imágenes faltantes y el inventario completo continúan pendientes.
+
+## Reconocimiento y respaldo experimental
+
+El comparador local intenta sugerir, para los objetos detectados, los diseños con referencia visual disponible mediante una correlación simple en cuatro rotaciones. No se ha entrenado ni evaluado con un conjunto independiente de fotos reales; sus umbrales son heurísticos y no representan probabilidades. Las sugerencias pueden fallar, solo cubren diseños con imágenes incluidas y deben ser aceptadas por el usuario. El detector sigue siendo genérico y no se registra nada sin confirmación.
+
+El perfil permite activar copias periódicas a una carpeta seleccionada mediante el proveedor de documentos. Se crea un archivo nuevo cuando cambia la colección, sin sobrescribir copias previas. El proveedor puede ser local o una nube; la aplicación no verifica la subida remota. Android controla el momento de ejecución. La restauración sigue siendo manual y no hay sincronización bidireccional, autenticación ni resolución de conflictos.
