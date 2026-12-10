@@ -2,7 +2,7 @@
 
 ## Imágenes
 
-La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en su tamaño original de 1656 × 630 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las fotos alojadas en sitios de terceros no se incluyen sin verificar sus derechos.
+La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en su tamaño original de 1656 × 630 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las imágenes individuales añadidas posteriormente se documentan en los apartados siguientes.
 
 ## Corrección documental
 
@@ -40,3 +40,10 @@ La fuente consultada no declara una licencia expresa para estos archivos ni demu
 Se incorporan imágenes de referencia de Período Formativo, Mochica, Vicús, Nasca y Recuay, procedentes de las fichas individuales de Colecciones chéveres enlazadas en la aplicación. Cada lámina muestra ambas caras y mide 900 × 450 píxeles; se utiliza la mitad izquierda para el reverso. Las leyendas visibles de Vicús y Recuay se cotejaron con la ficha, ya que algunas etiquetas de las imágenes en la web original son inconsistentes. Las fotografías personales siguen teniendo prioridad.
 
 La fuente no indica una licencia expresa para estas imágenes y no se ha confirmado autorización de redistribución. Debe verificarse antes de su publicación pública.
+
+
+## Riqueza y Orgullo: 26 imágenes individuales
+
+Se añadieron láminas individuales de las 26 monedas de la serie, procedentes de las fichas de [Colecciones chéveres](https://coleccionescheveres.blogspot.com/2016/10/coleccion-riqueza-y-orgullo-del-peru_12.html); la aplicación enlaza a la fuente individual de cada una. Cada archivo de origen tiene 856 × 450 píxeles y muestra reverso y anverso. La aplicación muestra la mitad izquierda, con aproximadamente 428 píxeles de ancho, en lugar de la lámina anterior de aproximadamente 100 píxeles por moneda. Se verificó visualmente la correspondencia entre los motivos, los nombres y sus identificadores.
+
+No consta una licencia explícita para las imágenes individuales de terceros; la autorización de redistribución está pendiente de comprobar antes de publicar la aplicación.
