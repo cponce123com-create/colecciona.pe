@@ -69,6 +69,8 @@ private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
 fun ScanScreen(dao: CollectionDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var live by remember { mutableStateOf(false) }
+    if (live) { LiveCoinScanner(dao, onClose = { live = false }); return }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(listOf<String>()) }
@@ -79,6 +81,8 @@ fun ScanScreen(dao: CollectionDao) {
     var saved by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var referenceMessage by remember { mutableStateOf<String?>(null) }
+    var singleCoinPhoto by remember { mutableStateOf(false) }
     var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,7 +114,7 @@ fun ScanScreen(dao: CollectionDao) {
             try {
                 val image = withContext(Dispatchers.IO) { readPhoto(context, uri) }
                 if (image == null) error = "No se pudo abrir la imagen." else {
-                    bitmap = image; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null
+                    bitmap = image; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = false
                 }
             } catch (_: Exception) { error = "No se pudo abrir la imagen." }
             finally {
@@ -130,6 +134,7 @@ fun ScanScreen(dao: CollectionDao) {
         if (uri != null) loadImage(uri)
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Button(onClick = { live = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Reconocer con cámara en vivo") } }
         item { Text("Fotografía y registro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         item { Text("Toma una foto con las monedas separadas. Detectamos objetos en la imagen; verifica cada resultado y selecciona el diseño manualmente.") }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { try {
@@ -140,6 +145,7 @@ fun ScanScreen(dao: CollectionDao) {
             camera.launch(uri)
         } catch (_: Exception) { error = "No se pudo abrir la cámara." } }) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("Tomar foto") }; OutlinedButton(onClick = { gallery.launch("image/*") }) { Text("Elegir imagen") } } }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+        referenceMessage?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
         bitmap?.let { image ->
             item {
                 Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
@@ -198,15 +204,31 @@ fun ScanScreen(dao: CollectionDao) {
                     TextButton(onClick = { val index = pending.indexOf(entry.key); if (index >= 0) pending = pending.toMutableList().also { it.removeAt(index) } }) { Text("Quitar uno") }
                 }
             }
+            item { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = singleCoinPhoto, onCheckedChange = { singleCoinPhoto = it }); Text("La foto contiene una sola moneda centrada") } }
             item { Button(onClick = {
                 val copy = combined
                 saving = true
                 scope.launch {
-                    try { dao.addBatch(copy); pending = emptyList(); assigned = emptyMap(); selectedObject = null; saved = true; error = null }
+                    try {
+                        dao.addBatch(copy)
+                        val confirmed = assigned.toMap()
+                        val manualSingle = pending.singleOrNull()?.takeIf { confirmed.isEmpty() && singleCoinPhoto }
+                        val photo = image
+                        val savedReferences = withContext(Dispatchers.IO) {
+                            var number = 0
+                            confirmed.forEach { (index, id) -> if (index in rectangles.indices && runCatching { CoinReferences.save(context, id, photo, rectangles[index]) }.getOrDefault(false)) number++ }
+                            if (manualSingle != null && runCatching { CoinReferences.save(context, manualSingle, photo, Rect(0, 0, photo.width, photo.height)) }.getOrDefault(false)) number++
+                            number
+                        }
+                        pending = emptyList(); assigned = emptyMap(); selectedObject = null; saved = true
+                        error = null
+                        referenceMessage = if (savedReferences > 0) "$savedReferences foto(s) guardadas como referencia en este dispositivo." else "Monedas guardadas. Para aprender, asigna cada objeto detectado o marca que la foto contiene una sola moneda."
+                    }
                     catch (_: Exception) { error = "No se pudo guardar el lote; tus selecciones se conservan." }
                     finally { saving = false }
                 }
             }, enabled = combined.isNotEmpty() && !saving, modifier = Modifier.fillMaxWidth()) { Text(if (saving) "Guardando…" else "Confirmar y agregar") } }
+            item { Text("Para guardar una foto como referencia, asigna cada objeto detectado. Si no se detectó, marca la opción solo cuando la foto tenga una moneda.", style = MaterialTheme.typography.bodySmall) }
             item { Text(if (selectedObject == null) "Agregar moneda manualmente" else "Elegir diseño para objeto ${selectedObject!! + 1}", fontWeight = FontWeight.SemiBold) }
             item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar moneda, región o serie") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
             fun searchable(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()

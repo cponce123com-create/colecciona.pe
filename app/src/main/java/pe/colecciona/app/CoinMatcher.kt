@@ -42,13 +42,13 @@ internal object CoinMatcher {
         return pixels
     }
 
-    fun suggest(context: Context, photo: Bitmap, boxes: List<Rect>): Map<Int, Suggestion> {
+    fun suggest(context: Context, photo: Bitmap, boxes: List<Rect>, learnedOnly: Boolean = false): Map<Int, Suggestion> {
         val heritage = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_lamina_original) ?: return emptyMap()
         val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
         val toribio = BitmapFactory.decodeResource(context.resources, R.drawable.coin_con_03)
         try {
             val templates = mutableListOf<Pair<String, IntArray>>()
-            Catalog.coins.forEach { coin ->
+            if (!learnedOnly) Catalog.coins.forEach { coin ->
                 val img: Bitmap
                 val rect: Rect
                 when {
@@ -59,13 +59,18 @@ internal object CoinMatcher {
                 }
                 sample(img, rect)?.let { templates += coin.id to it }
             }
+            CoinReferences.files(context).forEach { file ->
+                val img = BitmapFactory.decodeFile(file.absolutePath) ?: return@forEach
+                try { sample(img, Rect(0, 0, img.width, img.height))?.let { templates += CoinReferences.coinId(file) to it } }
+                finally { img.recycle() }
+            }
             return boxes.mapIndexedNotNull { index, rect ->
                 val crop = sample(photo, rect) ?: return@mapIndexedNotNull null
                 val scores = templates.map { (id, template) ->
                     var rotated = crop; var best = -1.0
                     repeat(4) { best = maxOf(best, correlation(template, rotated)); rotated = rotate90(rotated) }
                     Suggestion(id, best)
-                }.sortedByDescending { it.similarity }
+                }.groupBy { it.coinId }.map { (_, matches) -> matches.maxBy { it.similarity } }.sortedByDescending { it.similarity }
                 val best = scores.firstOrNull() ?: return@mapIndexedNotNull null
                 val next = scores.getOrNull(1)?.similarity ?: 0.0
                 // Conservative heuristic, not a calibrated probability. Always require user confirmation.
