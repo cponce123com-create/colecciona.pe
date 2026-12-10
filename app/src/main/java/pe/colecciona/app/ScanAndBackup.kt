@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -61,26 +63,44 @@ private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
 }
 
+class ScanState : ViewModel() {
+    var live by mutableStateOf(false)
+    var captureMode by mutableStateOf(false)
+    var guidedPhoto by mutableStateOf(false)
+    var bitmap by mutableStateOf<Bitmap?>(null)
+    var query by mutableStateOf("")
+    var pending by mutableStateOf(listOf<String>())
+    var assigned by mutableStateOf<Map<Int, String>>(emptyMap())
+    var selectedObject by mutableStateOf<Int?>(null)
+    var suggestions by mutableStateOf<Map<Int, CoinMatcher.Suggestion>>(emptyMap())
+    var saved by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var referenceMessage by mutableStateOf<String?>(null)
+    var singleCoinPhoto by mutableStateOf(false)
+    var rectangles by mutableStateOf<List<Rect>>(emptyList())
+}
+
 @Composable
 fun ScanScreen(dao: CollectionDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var live by remember { mutableStateOf(false) }
-    var captureMode by remember { mutableStateOf(false) }
-    var guidedPhoto by remember { mutableStateOf(false) }
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var query by remember { mutableStateOf("") }
-    var pending by remember { mutableStateOf(listOf<String>()) }
-    var assigned by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var selectedObject by remember { mutableStateOf<Int?>(null) }
-    var suggestions by remember { mutableStateOf<Map<Int, CoinMatcher.Suggestion>>(emptyMap()) }
+    val state: ScanState = viewModel()
+    var live by state::live
+    var captureMode by state::captureMode
+    var guidedPhoto by state::guidedPhoto
+    var bitmap by state::bitmap
+    var query by state::query
+    var pending by state::pending
+    var assigned by state::assigned
+    var selectedObject by state::selectedObject
+    var suggestions by state::suggestions
+    var saved by state::saved
+    var error by state::error
+    var referenceMessage by state::referenceMessage
+    var singleCoinPhoto by state::singleCoinPhoto
+    var rectangles by state::rectangles
     var matching by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var referenceMessage by remember { mutableStateOf<String?>(null) }
-    var singleCoinPhoto by remember { mutableStateOf(false) }
-    var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
     if (live) {
         LiveCoinScanner(dao, captureMode, onClose = { live = false }, onCapture = { photo ->
