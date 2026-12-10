@@ -90,19 +90,30 @@ object Catalog {
         entries("muj", listOf("Heroínas Toledo" to 2020, "Brígida Silva de Ochoa" to 2020, "María Parado de Bellido" to 2020)) +
         entries("cer", listOf("Período Formativo" to 2024, "Cultura Mochica" to 2024, "Cultura Vicús" to 2025, "Cultura Nasca" to 2025, "Cultura Recuay" to 2026)) +
         entries("bic", listOf("Proclamación de la Independencia del Perú" to 2021, "Ejército del Perú" to 2021, "Ministerio de Relaciones Exteriores" to 2021, "Biblioteca Nacional del Perú" to 2021, "Marina de Guerra del Perú" to 2021, "Congreso de la República" to 2022, "Batalla de Junín" to 2024, "Corte Suprema de Justicia" to 2024, "Batalla de Ayacucho" to 2024)) +
-        entries("pla", listOf("Centenario del Banco Central de Reserva del Perú" to 2022, "Bicentenario del nacimiento de Antonio Raimondi" to 2024, "Centenario de la reincorporación de Tarata" to 2025, "Bicentenario del Diario Oficial El Peruano" to 2025, "Bicentenario del Colegio Nacional de Ciencias del Cusco" to 2025, "Bicentenario de relaciones diplomáticas Perú y Estados Unidos" to 2026))
+        entries("pla", listOf("Centenario del Banco Central de Reserva del Perú" to 2022, "Bicentenario del nacimiento de Antonio Raimondi" to 2024, "Centenario de la reincorporación de Tarata" to 2025, "Bicentenario del Diario Oficial El Peruano" to 2025, "Bicentenario del Colegio Nacional de Ciencias del Cusco" to 2025, "Bicentenario de relaciones diplomáticas Perú y Estados Unidos" to 2026, "450 años de la primera moneda acuñada en Lima" to 2018, "Centenario de la Fuerza Aérea del Perú" to 2019, "Centenario del fallecimiento de Ricardo Palma" to 2019, "Centenario de la Escuela Nacional de Bellas Artes" to 2018))
     fun seriesOf(coin: Coin): Series = seriesList.first { it.id == coin.id.substringBefore('-') }
     fun issueDate(coin: Coin): String = if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
         "rec-01", "rec-02", "rec-03" -> "24 de julio de 2013"
+        "fau-01" -> "19 de julio de 2017"; "fau-08" -> "27 de marzo de 2019"; "fau-09" -> "3 de julio de 2019"
+        "pla-07" -> "20 de noviembre de 2018"; "pla-08" -> "29 de enero de 2019"; "pla-09" -> "9 de octubre de 2019"; "pla-10" -> "4 de julio de 2018"
         "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
         "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
-        "bic-01" -> "27 de julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "Octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "31 de octubre de 2024"; "bic-09" -> "5 de diciembre de 2024";
+        "bic-01" -> "27 de julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "14 de octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "31 de octubre de 2024"; "bic-09" -> "5 de diciembre de 2024";
         "muj-01", "muj-02", "muj-03" -> "30 de diciembre de 2020";
         "con-01" -> "9 de octubre de 2020"; "con-02" -> "19 de mayo de 2021"; "con-03" -> "10 de noviembre de 2021"; "con-04" -> "4 de mayo de 2022"; "con-05", "con-06" -> "21 de diciembre de 2022"; "con-07" -> "10 de mayo de 2023"; "con-08" -> "19 de septiembre de 2023"; "con-09" -> "13 de diciembre de 2023"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
     fun progressDenominator(series: Series, included: Int): Int = maxOf(series.expected ?: included, included)
     fun isSilver(coin: Coin): Boolean = coin.id.startsWith("bic-") || coin.id.startsWith("pla-")
     fun sourceOf(coin: Coin): String = when (coin.id) {
+        "fau-01" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2017/nota-informativa-2017-07-19.pdf"
+        "fau-08" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-008-2019-bcrp.pdf"
+        "fau-09" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-015-2019-bcrp.pdf"
+        "bic-04" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0030-2021-bcrp.pdf"
+        "cer-02" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2024/circular-0032-2024-bcrp.pdf"
+        "pla-07" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2018/circular-036-2018-bcrp.pdf"
+        "pla-08" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-002-2019-bcrp.pdf"
+        "pla-09" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-025-2019-bcrp.pdf"
+        "pla-10" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2018/circular-026-2018-bcrp.pdf"
         "rec-01", "rec-02", "rec-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf"
         "cer-01" -> "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-01-periodo-formativo-afiche.pdf"
         "cer-03" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2025/circular-0012-2025-bcrp.pdf"
@@ -127,6 +138,14 @@ object Catalog {
         else -> if (coin.id.startsWith("bic-")) "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf" else source
     }
     fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
+        "pla-07" -> "Conmemora los 450 años de la primera moneda acuñada en la Casa de Moneda de Lima. El reverso reproduce esa pieza histórica y el año 1568."
+        "pla-08" -> "Conmemora los 100 años de la Fuerza Aérea del Perú. Su reverso muestra el avión North American NA-50 vinculado al capitán José Abelardo Quiñones."
+        "pla-09" -> "Recuerda el centenario del fallecimiento del escritor Ricardo Palma. El reverso muestra su rostro, nombre y años de nacimiento y fallecimiento."
+        "pla-10" -> "Conmemora los 100 años de la Escuela Nacional Superior Autónoma de Bellas Artes del Perú. El reverso representa el frontis de la escuela."
+        "cer-02" -> "La moneda muestra un huaco retrato, una expresión representativa del arte de la cultura Mochica."
+        "bic-04" -> "Conmemora el bicentenario de la Biblioteca Nacional del Perú. En el reverso aparece la portada de su antiguo edificio."
+        "fau-08" -> "El reverso muestra al mono choro cola amarilla posado en un tronco; la especie habita principalmente bosques montanos de San Martín y Amazonas."
+        "fau-09" -> "El reverso muestra al gato andino, felino amenazado que habita zonas rocosas de los Andes peruanos."
         "cer-01" -> "El reverso representa una vasija de tradición Chavín del período formativo, con rostro felínico y asa decorada. La pieza fue recuperada por Julio C. Tello."
         "cer-03" -> "El reverso presenta un ceramio Vicús en forma de pato crestado, con cuerpo globular, asa puente y decoración de líneas onduladas."
         "cer-04" -> "La moneda representa una pieza de cerámica Nasca, tradición de la costa sur reconocida por su variedad de formas y su policromía."

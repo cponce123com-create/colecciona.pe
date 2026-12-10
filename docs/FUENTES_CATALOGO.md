@@ -19,3 +19,7 @@ El catálogo aporta un resumen cultural y los datos disponibles; el reverso most
 - Plata del Bicentenario: [Circular 0018-2021-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0018-2021-bcrp.pdf), puesta en circulación de la moneda Proclamación el 27 de julio de 2021. Para Junín, Corte Suprema y Ayacucho, véase [Memoria 2024](https://www.bcrp.gob.pe/docs/Publicaciones/Memoria/2024/memoria-bcrp-2024-6.pdf).
 
 El material visual y los datos aún no están completos. Las fichas sin imagen permanecen identificadas como pendientes; no se sustituye una moneda real con imágenes generadas.
+
+## Emisiones incorporadas tras consultar circulares
+
+Se añadieron cuatro monedas de plata: [450 años de la primera moneda acuñada en Lima](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2018/circular-036-2018-bcrp.pdf), [100 años de la Fuerza Aérea](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-002-2019-bcrp.pdf), [Ricardo Palma](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-025-2019-bcrp.pdf) y [centenario de Bellas Artes](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2018/circular-026-2018-bcrp.pdf). Para Bellas Artes se usa el 4 de julio de 2018 indicado por la circular; una publicación posterior del BCRP menciona el 13 de julio, por lo que conviene conservar la discrepancia documentada. Las imágenes de estas cuatro fichas están pendientes.

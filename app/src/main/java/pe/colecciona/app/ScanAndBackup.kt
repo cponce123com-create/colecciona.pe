@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -23,6 +24,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -70,7 +72,10 @@ fun ScanScreen(dao: CollectionDao) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(listOf<String>()) }
+    var assigned by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var selectedObject by remember { mutableStateOf<Int?>(null) }
     var saved by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
@@ -92,7 +97,7 @@ fun ScanScreen(dao: CollectionDao) {
             try {
                 val image = withContext(Dispatchers.IO) { readPhoto(context, uri) }
                 if (image == null) error = "No se pudo abrir la imagen." else {
-                    bitmap = image; pending = emptyList(); query = ""; saved = false; error = null
+                    bitmap = image; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null
                 }
             } catch (_: Exception) { error = "No se pudo abrir la imagen." }
             finally {
@@ -130,29 +135,68 @@ fun ScanScreen(dao: CollectionDao) {
                         val x = (size.width - image.width * scale) / 2f
                         val y = (size.height - image.height * scale) / 2f
                         drawImage(image.asImageBitmap(), dstOffset = androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((image.width * scale).toInt(), (image.height * scale).toInt()))
-                        rectangles.forEach { rect -> drawRect(Color(0xFFFFD66F), topLeft = Offset(x + rect.left * scale, y + rect.top * scale), size = Size(rect.width() * scale, rect.height() * scale), style = Stroke(width = 3.dp.toPx())) }
+                        rectangles.forEachIndexed { index, rect ->
+                            val left = x + rect.left * scale
+                            val top = y + rect.top * scale
+                            drawRect(Color(0xFFFFD66F), topLeft = Offset(left, top), size = Size(rect.width() * scale, rect.height() * scale), style = Stroke(width = 3.dp.toPx()))
+                            val paint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 18.dp.toPx(); isFakeBoldText = true; isAntiAlias = true }
+                            drawCircle(Color(0xFFFFD66F), radius = 13.dp.toPx(), center = Offset(left + 13.dp.toPx(), top + 13.dp.toPx()))
+                            drawContext.canvas.nativeCanvas.drawText("${index + 1}", left + 8.dp.toPx(), top + 19.dp.toPx(), paint)
+                        }
                     }
                 }
                 Text(if (detecting) "Analizando imagen…" else "Objetos detectados: ${rectangles.size} (máximo 5). Comprueba cuáles son monedas; el diseño aún se elige manualmente.", style = MaterialTheme.typography.bodySmall)
             }
-            item { Text("Selecciona un diseño por cada moneda visible", fontWeight = FontWeight.SemiBold) }
-            item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar moneda, región o serie") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            fun searchable(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
-            val term = searchable(query.trim())
-            val choices = Catalog.coins.filter { searchable(it.name).contains(term) || searchable(it.region).contains(term) || searchable(Catalog.seriesOf(it).title).contains(term) }
-            item { Text("${choices.size} diseños disponibles", style = MaterialTheme.typography.labelSmall) }
-            items(choices, key = { it.id }) { coin ->
-                OutlinedButton(onClick = { pending = pending + coin.id; saved = false }, modifier = Modifier.fillMaxWidth()) { Text("+ ${coin.name} · ${coin.region}") }
+            if (rectangles.isNotEmpty()) {
+                item { Text("Selecciona un objeto y asígnale una moneda", fontWeight = FontWeight.SemiBold) }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(rectangles.size) { index ->
+                            val name = assigned[index]?.let { id -> Catalog.coins.firstOrNull { it.id == id }?.name }
+                            FilterChip(selected = selectedObject == index, onClick = { selectedObject = if (selectedObject == index) null else index }, label = { Text(if (name == null) "Objeto ${index + 1}" else "${index + 1}: $name") })
+                        }
+                    }
+                }
+                item { Text("Los objetos detectados pueden no ser monedas. Puedes asignar manualmente monedas omitidas.", style = MaterialTheme.typography.bodySmall) }
             }
-            item { Text("Por agregar: ${pending.size}", fontWeight = FontWeight.Bold) }
-            items(pending.groupingBy { it }.eachCount().entries.toList(), key = { it.key }) { entry ->
+            val combined = pending + assigned.toSortedMap().values
+            item { Text("Por agregar: ${combined.size}", fontWeight = FontWeight.Bold) }
+            items(assigned.toSortedMap().entries.toList(), key = { "assigned-${it.key}" }) { entry ->
+                val coin = Catalog.coins.first { it.id == entry.value }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Objeto ${entry.key + 1}: ${coin.name}", Modifier.weight(1f))
+                    TextButton(onClick = { assigned = assigned - entry.key }) { Text("Quitar") }
+                }
+            }
+            items(pending.groupingBy { it }.eachCount().entries.toList(), key = { "manual-${it.key}" }) { entry ->
                 val coin = Catalog.coins.first { it.id == entry.key }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${coin.name} × ${entry.value}", Modifier.weight(1f))
                     TextButton(onClick = { val index = pending.indexOf(entry.key); if (index >= 0) pending = pending.toMutableList().also { it.removeAt(index) } }) { Text("Quitar uno") }
                 }
             }
-            item { Button(onClick = { val copy = pending; scope.launch { dao.addBatch(copy); pending = emptyList(); saved = true } }, enabled = pending.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Confirmar y agregar") } }
+            item { Button(onClick = {
+                val copy = combined
+                saving = true
+                scope.launch {
+                    try { dao.addBatch(copy); pending = emptyList(); assigned = emptyMap(); selectedObject = null; saved = true; error = null }
+                    catch (_: Exception) { error = "No se pudo guardar el lote; tus selecciones se conservan." }
+                    finally { saving = false }
+                }
+            }, enabled = combined.isNotEmpty() && !saving, modifier = Modifier.fillMaxWidth()) { Text(if (saving) "Guardando…" else "Confirmar y agregar") } }
+            item { Text(if (selectedObject == null) "Agregar moneda manualmente" else "Elegir diseño para objeto ${selectedObject!! + 1}", fontWeight = FontWeight.SemiBold) }
+            item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar moneda, región o serie") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            fun searchable(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
+            val term = searchable(query.trim())
+            val choices = Catalog.coins.filter { searchable(it.name).contains(term) || searchable(it.region).contains(term) || searchable(Catalog.seriesOf(it).title).contains(term) }
+            item { Text("${choices.size} diseños disponibles", style = MaterialTheme.typography.labelSmall) }
+            items(choices, key = { "choice-${it.id}" }) { coin ->
+                OutlinedButton(onClick = {
+                    val index = selectedObject
+                    if (index == null) pending = pending + coin.id else { assigned = assigned + (index to coin.id); selectedObject = null }
+                    saved = false
+                }, modifier = Modifier.fillMaxWidth()) { Text("+ ${coin.name} · ${coin.region}") }
+            }
             if (saved) item { Text("Monedas agregadas a tu colección.", color = MaterialTheme.colorScheme.primary) }
         }
     }

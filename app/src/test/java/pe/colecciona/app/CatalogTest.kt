@@ -17,9 +17,15 @@ class CatalogTest {
         assertTrue(coins.all { Catalog.issueDate(it) == "24 de julio de 2013" })
         assertTrue(coins.all { Catalog.sourceOf(it).endsWith("circular-029-2013-bcrp.pdf") })
     }
+    @Test fun newSilverCoinsHaveOfficialSourcesAndDates() {
+        val additions = Catalog.coins.filter { it.id in setOf("pla-07", "pla-08", "pla-09", "pla-10") }
+        assertEquals(4, additions.size)
+        assertTrue(additions.all { Catalog.isSilver(it) && Catalog.sourceOf(it).contains("Circulares") && !Catalog.issueDate(it).contains("verificar") })
+        assertEquals("4 de julio de 2018", Catalog.issueDate(additions.single { it.id == "pla-10" }))
+    }
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
-        assertEquals(71, Catalog.coins.size)
-        assertEquals(listOf(26, 3, 10, 9, 3, 5, 9, 6), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
+        assertEquals(75, Catalog.coins.size)
+        assertEquals(listOf(26, 3, 10, 9, 3, 5, 9, 10), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
         assertEquals(11, Catalog.seriesList.single { it.id == "cer" }.expected)
         assertTrue(Catalog.isSilver(Catalog.coins.single { it.id == "bic-01" }))
         assertTrue(!Catalog.isSilver(Catalog.coins.single { it.id == "rop-01" }))
