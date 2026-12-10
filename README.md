@@ -49,3 +49,7 @@ Las imágenes incluidas de Colecciones chéveres y Medallas del Perú, así como
 Las copias manuales JSON v2 contienen cantidades; la lectura de v1 se mantiene. La exportación ZIP opcional incluye las fotos personales. Al restaurar, reemplaza las cantidades y añade fotos sin eliminar las existentes. El lector valida rutas, imágenes, identificadores y límites de tamaño; ante errores ordinarios revierte las fotos añadidas. Un cierre abrupto durante la restauración podría dejar fotos adicionales: la recuperación de interrupciones sigue pendiente. El respaldo automático del sistema está desactivado; las copias que el usuario elige siguen siendo manuales o periódicas mediante una carpeta.
 
 La base Room está en versión 2 y agrega campos opcionales mediante una migración sin borrado de datos. La migración todavía requiere pruebas instrumentadas sobre una copia real antes de distribuir una actualización.
+
+### Configuración de publicación
+
+El procesamiento de Room usa KSP 2.3.3 con Kotlin 2.2.21. El tipo release activa R8 y reducción de recursos. El código de versión puede fijarse con `-PversionCode=NUMERO`. Para firmar mediante el entorno se requieren `COLECCIONA_KEYSTORE`, `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`. No se incluyen claves. La configuración release y las reglas R8 están pendientes de verificación en un dispositivo; no se genera un APK en esta fase.
