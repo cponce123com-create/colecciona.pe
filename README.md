@@ -41,3 +41,9 @@ Como alternativas, solicitar permiso por escrito o emplear fotografías propias 
 La detección de bordes circulares de la cámara es experimental: sirve para localizar un posible objeto redondo, no para verificar que sea una moneda ni identificarla. Los resultados dependen del contraste, reflejos, enfoque y posición; deben probarse con fotos reales. En esta rama, el flujo de integración ejecuta solo pruebas unitarias y no genera APK.
 
 Las especificaciones técnicas están en `app/src/main/assets/coin_specs.json`, separadas por moneda y con fuente cuando hay datos técnicos. El año grabado y la fecha de circulación son campos distintos; los datos no verificados se muestran como pendientes. La presencia de una ficha no garantiza que todos sus datos hayan sido contrastados individualmente.
+
+## Antes de publicar
+
+Las imágenes incluidas de Colecciones chéveres y Medallas del Perú, así como la lámina del BCRP, tienen condiciones de redistribución pendientes de verificar. Se debe obtener autorización escrita de los titulares o reemplazarlas por fotografías propias del usuario o imágenes con licencia compatible y atribución documentada. Los enlaces de procedencia están en `docs/FUENTES_CATALOGO.md`. No se han añadido imágenes de terceros en esta fase.
+
+Las copias manuales JSON v2 contienen cantidades; la lectura de v1 se mantiene. Las fotos personales todavía no están incluidas. Para evitar una falsa impresión de recuperación completa, se rechazan las copias con fotos hasta implementar su importación segura. El respaldo automático del sistema está desactivado; las copias que el usuario elige siguen siendo manuales o periódicas mediante una carpeta.

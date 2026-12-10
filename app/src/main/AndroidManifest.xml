@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <application android:icon="@drawable/colecciona_logo" android:roundIcon="@drawable/colecciona_logo" android:allowBackup="true" android:label="@string/app_name" android:theme="@style/Theme.Colecciona" android:supportsRtl="true">
+    <application android:icon="@drawable/colecciona_logo" android:roundIcon="@drawable/colecciona_logo" android:allowBackup="false" android:label="@string/app_name" android:theme="@style/Theme.Colecciona" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

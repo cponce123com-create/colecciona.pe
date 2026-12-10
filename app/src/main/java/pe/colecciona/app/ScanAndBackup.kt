@@ -283,13 +283,17 @@ fun ScanScreen(dao: CollectionDao) {
 object BackupFormat {
     fun encode(counts: List<CollectionCount>): String {
         val values = JSONObject()
+        require(counts.map { it.coinId }.toSet().size == counts.size) { "IDs duplicados" }
+        val known = Catalog.coins.map { it.id }.toSet()
+        require(counts.all { it.coinId in known && it.quantity in 0..1_000_000 }) { "Datos de colección inválidos" }
         counts.filter { it.quantity > 0 }.forEach { values.put(it.coinId, it.quantity) }
-        return JSONObject().put("format", "colecciona-collection").put("version", 1).put("counts", values).toString(2)
+        return JSONObject().put("format", "colecciona-collection").put("version", 2).put("counts", values).toString(2)
     }
     fun decode(text: String): List<CollectionCount> {
         require(text.length <= 1_000_000) { "Archivo demasiado grande" }
         val obj = JSONObject(text)
-        require(obj.getString("format") == "colecciona-collection" && obj.getInt("version") == 1) { "Formato incompatible" }
+        require(obj.getString("format") == "colecciona-collection" && obj.getInt("version") in 1..2) { "Formato incompatible" }
+        require(!obj.has("photos")) { "Las copias con fotos aún no son compatibles" }
         val values = obj.getJSONObject("counts")
         val known = Catalog.coins.map { it.id }.toSet()
         val ids = values.keys().asSequence().toList()
@@ -326,7 +330,7 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
         }
     }
     Text("Copia de seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    Text("Guarda o recupera un archivo de colección. Puedes elegir almacenamiento del teléfono o un proveedor de nube disponible. La sincronización automática todavía no está activa.")
+    Text("Guarda o recupera un archivo de colección. Puedes elegir almacenamiento del teléfono o un proveedor de nube disponible. La copia incluye cantidades, no fotos. La sincronización automática todavía no está activa.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { save.launch("colecciona-respaldo.json") }) { Text("Guardar copia") }
         OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/*")) }) { Text("Restaurar") }

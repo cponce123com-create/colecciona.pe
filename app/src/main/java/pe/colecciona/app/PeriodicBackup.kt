@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
 
 private const val PREFS = "periodic_backup"
 private const val WORK = "colecciona_periodic_backup"
+private val managedBackupName = Regex("colecciona-([0-9]{13})-[a-f0-9]{8}\\.json")
 
 /** Creates a new versioned file; it never overwrites an earlier backup. */
 class PeriodicBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -42,13 +43,29 @@ class PeriodicBackupWorker(context: Context, parameters: WorkerParameters) : Cor
             val stream = applicationContext.contentResolver.openOutputStream(created.uri, "w") ?: error("No se pudo abrir el archivo")
             stream.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
             // Folder may have been changed while the worker was running: don't mark the new folder as backed up.
-            if (prefs.getString("folder", null) == folder) prefs.edit().putString("digest", digest).putLong("last_saved", System.currentTimeMillis()).apply()
+            if (prefs.getString("folder", null) == folder) {
+                prefs.edit().putString("digest", digest).putLong("last_saved", System.currentTimeMillis()).remove("error").apply()
+                // Only delete files whose names exactly match our own periodic-backup format.
+                val retention = prefs.getInt("retention", 10).coerceIn(1, 50)
+                val pruned = runCatching {
+                    val backups = tree.listFiles().mapNotNull { file ->
+                        val match = file.name?.let(managedBackupName::matchEntire) ?: return@mapNotNull null
+                        Triple(file, match.groupValues[1].toLong(), file.name.orEmpty())
+                    }.sortedWith(compareByDescending<Triple<DocumentFile, Long, String>> { it.second }.thenByDescending { it.third })
+                    val newUri = created.uri
+                    val toKeep = backups.firstOrNull { it.first.uri == newUri }?.let { listOf(it) }.orEmpty() + backups.filter { it.first.uri != newUri }.take((retention - 1).coerceAtLeast(0))
+                    val keepUris = toKeep.map { it.first.uri }.toSet()
+                    backups.filter { it.first.uri !in keepUris }.all { it.first.delete() }
+                }.getOrDefault(false)
+                if (!pruned) prefs.edit().putString("error", "La copia se guardó, pero no se pudieron limpiar las copias antiguas.").apply()
+            }
             Result.success()
         } catch (cancelled: CancellationException) {
             runCatching { created?.delete() }
             throw cancelled
         } catch (_: Exception) {
             runCatching { created?.delete() }
+            if (prefs.getString("folder", null) == folder) prefs.edit().putString("error", "No se pudo acceder a la carpeta de respaldo. Comprueba el permiso o elige otra carpeta.").apply()
             Result.retry()
         }
     }
@@ -60,6 +77,15 @@ fun PeriodicBackupControls() {
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var enabled by remember { mutableStateOf(prefs.getString("folder", null) != null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var retention by remember { mutableIntStateOf(prefs.getInt("retention", 10).coerceIn(1, 50)) }
+    var storedError by remember { mutableStateOf(prefs.getString("error", null)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "error") storedError = prefs.getString("error", null) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val folder = prefs.getString("folder", null)
+    val permissionMissing = folder != null && context.contentResolver.persistedUriPermissions.none { it.uri.toString() == folder && it.isWritePermission && it.isReadPermission }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try {
@@ -83,6 +109,15 @@ fun PeriodicBackupControls() {
             message = "Copias periódicas desactivadas. Los archivos creados permanecen en la carpeta."
         }) { Text("Desactivar") }
     }
+    if (enabled) {
+        Text("Conservar las últimas $retention copias", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { retention = (retention - 1).coerceAtLeast(1); prefs.edit().putInt("retention", retention).apply() }, enabled = retention > 1) { Text("−") }
+            OutlinedButton(onClick = { retention = (retention + 1).coerceAtMost(50); prefs.edit().putInt("retention", retention).apply() }, enabled = retention < 50) { Text("+") }
+        }
+    }
+    if (permissionMissing) Text("Se perdió el permiso de la carpeta. Elige una carpeta nuevamente.", color = MaterialTheme.colorScheme.error)
+    storedError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     Text(if (enabled) "Activadas · copias locales o en nube según la carpeta" else "Desactivadas", style = MaterialTheme.typography.labelMedium)
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

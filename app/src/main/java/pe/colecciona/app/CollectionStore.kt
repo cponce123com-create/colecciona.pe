@@ -14,14 +14,16 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "collection_counts")
-data class CollectionCount(@PrimaryKey val coinId: String, val quantity: Int)
+data class CollectionCount(@PrimaryKey val coinId: String, val quantity: Int) {
+    init { require(quantity in 0..1_000_000) { "Cantidad fuera de rango" } }
+}
 
 @Dao
 interface CollectionDao {
     @Query("SELECT * FROM collection_counts") fun observeCounts(): Flow<List<CollectionCount>>
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun ensureExists(count: CollectionCount): Long
-    @Query("UPDATE collection_counts SET quantity = quantity + 1 WHERE coinId = :id")
+    @Query("UPDATE collection_counts SET quantity = quantity + 1 WHERE coinId = :id AND quantity < 1000000")
     suspend fun increment(id: String)
     @Transaction
     suspend fun add(id: String) {
@@ -33,7 +35,11 @@ interface CollectionDao {
     @Query("DELETE FROM collection_counts")
     suspend fun clear()
     @Transaction
-    suspend fun restore(counts: List<CollectionCount>) { clear(); putAll(counts) }
+    suspend fun restore(counts: List<CollectionCount>) {
+        val known = Catalog.coins.map { it.id }.toSet()
+        require(counts.map { it.coinId }.toSet().size == counts.size && counts.all { it.coinId in known && it.quantity in 0..1_000_000 })
+        clear(); putAll(counts)
+    }
     @Transaction
     suspend fun addBatch(ids: List<String>) { ids.forEach { add(it) } }
     @Query("UPDATE collection_counts SET quantity = MAX(0, quantity - 1) WHERE coinId = :id")
