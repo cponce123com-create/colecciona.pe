@@ -1,55 +1,199 @@
+<div align="center">
+  <img src="app/src/main/res/drawable-nodpi/colecciona_logo.webp" alt="Colecciona.pe" width="128" />
+
 # Colecciona.pe
 
-Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. El catálogo incluye 75 fichas en ocho series, entre ellas los 26 diseños de Riqueza y Orgullo del Perú, con inicio, navegación inferior, búsqueda, filtros, fichas, cantidades guardadas sin conexión y exportación CSV.
+### Cada moneda guarda una historia. Tu colección también.
 
-## Estado real
+Un álbum digital para descubrir, organizar y conservar la memoria numismática del Perú.
 
-- **Disponible:** catálogo inicial incluido en la app; colección local con Room; agregar o quitar ejemplares, filtros, progreso por diseño y exportación de cantidades a CSV.
-- **Pendiente:** imágenes de mayor resolución, más series, reconocimiento de monedas, cuenta, servidor y sincronización automática. No se simula ninguna de estas funciones.
-- El enlace a la fuente oficial requiere conexión. La información y el inventario incluidos funcionan sin ella.
-- La colección se guarda en el dispositivo. Desinstalar la app puede eliminarla; no hay respaldo en la nube todavía.
+![Plataforma](https://img.shields.io/badge/Android-26%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
+![Interfaz](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
+![Datos](https://img.shields.io/badge/Colecci%C3%B3n-local%20%2F%20offline-24543C?style=for-the-badge)
 
-## Compilar
+[Funcionalidades](#-lo-que-puedes-hacer) · [Catálogo](#-catálogo-numismático) · [Escáner](#-escáner-experimental) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-y-desarrollo) · [Hoja de ruta](#-hoja-de-ruta)
+</div>
 
-Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Ejecutar `./gradlew testDebugUnitTest assembleDebug`. El APK de depuración se genera en `app/build/outputs/apk/debug/`. GitHub Actions ejecuta la misma compilación y adjunta el APK cuando el flujo termina correctamente.
+---
 
-## Datos y atribución
+## ◈ Un álbum para descubrir el Perú
 
-Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso proceden de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944), recuperada en el recurso local de 500 × 600 píxeles. Cada moneda ocupa aproximadamente 100 × 100 píxeles, por lo que el detalle ampliado sigue siendo limitado. La fecha de la Estela de Raimondi se contrastó con la [Circular 043-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-043-2010-BCRP.pdf). Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
+Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Permite consultar el catálogo, registrar ejemplares y seguir el avance de cada serie, incluso sin conexión. El proyecto está pensado para crecer hacia otras colecciones peruanas.
 
-## Fotografía y copia manual
+> **Estado actual:** aplicación en desarrollo. El catálogo no cubre todas las emisiones del Perú y el escáner todavía es experimental. Las funciones y fuentes se presentan según lo que está implementado en esta rama.
 
-La pestaña Escanear abre la cámara o galería y marca hasta cinco objetos mediante detección experimental en el dispositivo y permite registrar monedas manualmente a partir de la fotografía. Los objetos detectados no son necesariamente monedas; ofrece sugerencias visuales experimentales que requieren confirmación; no registra cantidades automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
+## ✦ Lo que puedes hacer
 
+| Área | Funcionalidad | Estado |
+|:--|:--|:--|
+| **Álbum** | Explorar monedas agrupadas por serie, buscar y filtrar | Disponible |
+| **Colección** | Registrar cantidades, consultar faltantes y repetidas | Disponible en el dispositivo |
+| **Fichas** | Ver imágenes disponibles, historia, datos técnicos y enlaces a fuentes | Disponible; algunos datos están por verificar |
+| **Escáner** | Usar cámara o galería y revisar sugerencias antes de confirmar | Experimental |
+| **Exportación** | Guardar las cantidades en CSV | Disponible |
+| **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
+| **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
 
-## Antes de publicar
+## ◉ Catálogo numismático
 
-El APK contiene imágenes de terceros cuya autorización de redistribución no ha sido verificada. Antes de una publicación pública, revisar individualmente su licencia o conseguir permiso escrito de los titulares. El hecho de que una moneda sea pública no concede automáticamente derechos sobre cada fotografía.
+El catálogo actual contiene **75 fichas** organizadas en ocho grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
 
-- Láminas institucionales BCRP: `bcrp_lamina_original.jpg` y `bcrp_mujeres.jpg`.
-- Colecciones chéveres: `fauna_referencias.webp` y los recursos `pair_rop_*`, `pair_rec_*`, `pair_con_*` y `pair_cer_*`.
-- Medallas del Perú: recursos `pair_bic_*` y `pair_pla_*`.
-- `coin_con_03.png`: imagen institucional BCRP; verificar el origen y permiso de esa versión.
-- `coin_thumbnails.zip`: miniaturas derivadas de los recursos anteriores, con las mismas restricciones.
+| Serie o grupo | Fichas incluidas |
+|:--|--:|
+| Riqueza y Orgullo del Perú | 26 |
+| Recursos Naturales del Perú | 3 |
+| Fauna Silvestre Amenazada del Perú | 10 |
+| Constructores de la República | 9 |
+| La Mujer en el Proceso de Independencia | 3 |
+| Cerámica Precolombina Peruana | 5 |
+| Bicentenario · monedas de plata | 9 |
+| Otras conmemorativas de plata | 10 |
+| **Total** | **75** |
 
-Como alternativas, solicitar permiso por escrito o emplear fotografías propias aportadas por el usuario con autorización expresa. Las referencias y sus restricciones están documentadas en `docs/FUENTES_CATALOGO.md`.
+Las especificaciones técnicas se guardan por moneda en [`coin_specs.json`](app/src/main/assets/coin_specs.json). La fecha de circulación y el año de acuñación se tratan como datos diferentes; los campos sin respaldo aparecen **por verificar**. Tener una ficha no significa que todos sus datos o imágenes estén completos.
 
-### Evaluación experimental del reconocimiento
+Consulta el detalle de las series en [`docs/CATALOGO_SERIES.md`](docs/CATALOGO_SERIES.md) y la procedencia de los datos e imágenes en [`docs/FUENTES_CATALOGO.md`](docs/FUENTES_CATALOGO.md).
 
-`python experiments/evaluate_matcher.py` ejecuta una línea base independiente sobre imágenes locales en `eval/<id_moneda>/`. Es necesaria la biblioteca Pillow. El procedimiento excluye cada foto de prueba de las referencias y calcula top-1, top-3 y una matriz agrupada por serie. Las imágenes de objetos van en `eval/non_coin/`; la tasa de falsos positivos requiere un umbral elegido con datos separados (`--threshold`). Esta línea base no reproduce el motor Android y no mide el rendimiento de cámara. Todavía no hay métricas de precisión medidas: se necesitan fotografías reales y una evaluación independiente.
+## ◎ Escáner experimental
 
-La detección de bordes circulares de la cámara es experimental: sirve para localizar un posible objeto redondo, no para verificar que sea una moneda ni identificarla. Los resultados dependen del contraste, reflejos, enfoque y posición; deben probarse con fotos reales. En esta rama, el flujo de integración ejecuta solo pruebas unitarias y no genera APK.
+El escáner busca facilitar el registro, pero **cada incorporación requiere confirmación del usuario**. Las sugerencias pueden ser incorrectas y no verifican la autenticidad de una pieza.
 
-Las especificaciones técnicas están en `app/src/main/assets/coin_specs.json`, separadas por moneda y con fuente cuando hay datos técnicos. El año grabado y la fecha de circulación son campos distintos; los datos no verificados se muestran como pendientes. La presencia de una ficha no garantiza que todos sus datos hayan sido contrastados individualmente.
+```mermaid
+flowchart LR
+    A["Cámara o galería"] --> B["Preparación local"]
+    B --> C["Detección experimental"]
+    C --> D["Posibles coincidencias"]
+    D --> E["Revisión y confirmación"]
+    E --> F["Colección local"]
+```
 
-## Antes de publicar
+- **Cámara en vivo:** analiza la zona de la guía, busca un borde circular y compara la imagen con referencias disponibles. Ofrece zoom y enfoque cuando la cámara los admite.
+- **Galería:** ML Kit detecta objetos en la fotografía; las cajas son sugerencias y no garantizan que los objetos sean monedas. La aplicación limita y filtra las cajas antes de mostrarlas.
+- **Fotos personales:** una foto confirmada puede guardarse como referencia local para comparaciones posteriores.
+- **Privacidad:** el análisis se realiza en el dispositivo. El proyecto no declara permiso `INTERNET` para enviar imágenes a un servidor.
 
-Las imágenes incluidas de Colecciones chéveres y Medallas del Perú, así como la lámina del BCRP, tienen condiciones de redistribución pendientes de verificar. Se debe obtener autorización escrita de los titulares o reemplazarlas por fotografías propias del usuario o imágenes con licencia compatible y atribución documentada. Los enlaces de procedencia están en `docs/FUENTES_CATALOGO.md`. No se han añadido imágenes de terceros en esta fase.
+El comparador actual es una **heurística experimental**, no un modelo entrenado con precisión validada. Quedan pendientes pruebas con monedas reales, distintos teléfonos, fondos, luces y piezas superpuestas. Consulta [`docs/AUDITORIA_ESCANER.md`](docs/AUDITORIA_ESCANER.md).
 
-Las copias manuales JSON v2 contienen cantidades; la lectura de v1 se mantiene. La exportación ZIP opcional incluye las fotos personales. Al restaurar, reemplaza las cantidades y añade fotos sin eliminar las existentes. El lector valida rutas, imágenes, identificadores y límites de tamaño; ante errores ordinarios revierte las fotos añadidas. La operación registra las fotos pendientes y la confirmación de cantidades en Room; al reiniciar, conserva o retira las fotos añadidas según la transacción registrada. El respaldo automático del sistema está desactivado; las copias que el usuario elige siguen siendo manuales o periódicas mediante una carpeta.
+## ▣ Tu colección y tus respaldos
 
-La base Room está en versión 2 y agrega campos opcionales mediante una migración sin borrado de datos. La migración todavía requiere pruebas instrumentadas sobre una copia real antes de distribuir una actualización.
+Los conteos y fotos personales se guardan localmente. En Perfil puedes exportar un CSV o crear una copia JSON de cantidades. También existe una copia ZIP opcional con fotos: al restaurarla se reemplazan las cantidades y se añaden las fotos sin borrar las existentes, después de solicitar confirmación.
 
-### Configuración de publicación
+Las copias periódicas pueden guardarse en una carpeta elegida por el usuario, local o de un proveedor de documentos. Su programación depende de Android y una carpeta de nube depende del proveedor para completar la subida. **Esto no es sincronización automática entre dispositivos.**
 
-El procesamiento de Room usa KSP 2.3.3 con Kotlin 2.2.21. El tipo release activa R8 y reducción de recursos. El código de versión puede fijarse con `-PversionCode=NUMERO`. Para firmar mediante el entorno se requieren `COLECCIONA_KEYSTORE`, `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`. No se incluyen claves. La configuración release y las reglas R8 están pendientes de verificación en un dispositivo; no se genera un APK en esta fase.
+| Formato | Incluye | Uso |
+|:--|:--|:--|
+| CSV | Diseños registrados y cantidades | Consultar datos fuera de la app |
+| JSON v2 | Cantidades; conserva lectura de copias v1 | Copia y restauración de colección |
+| ZIP | JSON de cantidades y fotos personales | Copia y restauración con fotos |
+
+El respaldo automático del sistema está desactivado (`allowBackup=false`). Antes de desinstalar o cambiar de teléfono, guarda una copia y verifica que el archivo esté accesible.
+
+## ⌘ Arquitectura
+
+La aplicación se desarrolla en un módulo Android (`:app`), con almacenamiento local como base de la experiencia y componentes separados para catálogo, colección, cámara, comparación y respaldo.
+
+```mermaid
+flowchart TD
+    UI["Interfaz · Jetpack Compose"] --> CAT["Catálogo y fichas"]
+    UI --> INV["Colección y progreso"]
+    UI --> SCAN["Cámara y galería"]
+    UI --> BACK["Exportación y respaldo"]
+    CAT --> ASSETS["Datos e imágenes incluidas"]
+    INV --> ROOM["Room · base local"]
+    SCAN --> REF["Referencias locales"]
+    SCAN --> ML["CameraX · ML Kit · comparador"]
+    BACK --> ROOM
+    BACK --> REF
+```
+
+| Componente | Tecnología o responsabilidad |
+|:--|:--|
+| Lenguaje e interfaz | Kotlin, Jetpack Compose y Material 3 |
+| Persistencia | Room, esquema actual v3 y migraciones aditivas |
+| Cámara | CameraX: vista previa, análisis, zoom y enfoque |
+| Detección y comparación | ML Kit para objetos en galería y comparador visual experimental en vivo |
+| Trabajo programado | WorkManager para copias periódicas |
+| Archivos | Selector de documentos de Android; CSV, JSON y ZIP |
+| Procesamiento de anotaciones | KSP |
+
+### Mapa del proyecto
+
+```text
+app/
+├── src/main/java/pe/colecciona/app/  # Interfaz, catálogo, colección y escáner
+├── src/main/assets/                 # Datos incluidos con la aplicación
+├── src/main/res/                    # Recursos visuales y Android
+├── src/test/                        # Pruebas unitarias
+└── schemas/                         # Directorio de esquemas Room
+docs/                                # Fuentes, catálogo, auditoría y plan
+experiments/                         # Herramientas locales de evaluación
+eval/                                # Estructura para fotografías de prueba
+```
+
+## ⚙ Instalación y desarrollo
+
+### Requisitos
+
+- Android Studio con Android SDK **36**.
+- JDK **17**.
+- Dispositivo o emulador con Android **8.0 / API 26** o superior; para la cámara se recomienda un teléfono físico.
+- Acceso a Gradle y a los repositorios de dependencias durante la compilación.
+
+```bash
+git clone https://github.com/cponce123com-create/colecciona.pe.git
+cd colecciona.pe
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+El APK de depuración se genera en `app/build/outputs/apk/debug/`. Una versión debug está destinada a pruebas; una versión release requiere revisar la firma, R8, los recursos y las licencias antes de distribuirla.
+
+### Pruebas y evaluación
+
+```bash
+# Pruebas unitarias
+./gradlew testDebugUnitTest
+
+# Línea base experimental de imágenes; requiere Pillow
+python experiments/evaluate_matcher.py
+```
+
+La evaluación Python utiliza fotos aportadas localmente en `eval/<id_moneda>/` y objetos negativos en `eval/non_coin/`. Es una línea base independiente: **no reproduce ni mide el motor Android**. No hay un porcentaje de precisión del escáner respaldado por un conjunto de prueba real.
+
+Para medir el analizador en una compilación debug, consulta las instrucciones de `CoinScanMetrics` y Android Studio Profiler en la [auditoría del escáner](docs/AUDITORIA_ESCANER.md). Las mediciones en dispositivos reales siguen pendientes.
+
+## ◇ Hoja de ruta
+
+```mermaid
+flowchart LR
+    A["Álbum offline"] --> B["Catálogo verificado"]
+    B --> C["Escáner evaluado"]
+    C --> D["Respaldo y recuperación"]
+    D --> E["Más colecciones"]
+```
+
+| Prioridad | Siguiente paso |
+|:--|:--|
+| **Catálogo** | Completar y contrastar datos técnicos, fechas e imágenes faltantes con sus fuentes |
+| **Escáner** | Reunir fotos reales autorizadas, evaluar detección e identificación y medir falsos positivos |
+| **Robustez** | Validar migraciones, respaldos y recuperación en dispositivos; versionar esquemas Room |
+| **Interfaz** | Mejorar accesibilidad, rendimiento y coherencia visual |
+| **Evolución** | Diseñar actualización de catálogo y sincronización opcional cuando exista una implementación verificada |
+
+El plan detallado está en [`docs/PLAN.md`](docs/PLAN.md).
+
+## ⚠ Fuentes y publicación
+
+Las fichas enlazan al [Banco Central de Reserva del Perú](https://www.bcrp.gob.pe/) cuando existe una fuente identificada. Algunas imágenes incluidas proceden del BCRP, **Colecciones chéveres** y **Medallas del Perú**. Las condiciones de redistribución de imágenes concretas siguen pendientes de verificación.
+
+Antes de publicar, corresponde revisar cada origen y obtener permiso escrito cuando sea necesario, o sustituir las imágenes por fotografías propias autorizadas o recursos con licencia compatible. Las miniaturas derivadas conservan las restricciones de sus originales. El carácter público de una moneda no establece por sí solo los derechos de cada fotografía.
+
+Consulta el inventario y las atribuciones en [`docs/FUENTES_CATALOGO.md`](docs/FUENTES_CATALOGO.md).
+
+---
+
+<div align="center">
+  <strong>Colecciona.pe</strong><br />
+  Monedas con historia · Hecho para descubrir el Perú
+</div>
