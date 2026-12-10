@@ -63,7 +63,7 @@ private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
 }
 
-class ScanState : ViewModel() {
+internal class ScanState : ViewModel() {
     var live by mutableStateOf(false)
     var captureMode by mutableStateOf(false)
     var guidedPhoto by mutableStateOf(false)

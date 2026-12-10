@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "coins": {
+    "rop-01": {
+      "category": "conmemorativa"
+    },
+    "rop-02": {
+      "category": "conmemorativa"
+    },
+    "rop-03": {
+      "category": "conmemorativa"
+    },
+    "rop-04": {
+      "category": "conmemorativa"
+    },
+    "rop-05": {
+      "category": "conmemorativa"
+    },
+    "rop-06": {
+      "category": "conmemorativa"
+    },
+    "rop-07": {
+      "category": "conmemorativa"
+    },
+    "rop-08": {
+      "category": "conmemorativa"
+    },
+    "rop-09": {
+      "category": "conmemorativa"
+    },
+    "rop-10": {
+      "category": "conmemorativa"
+    },
+    "rop-11": {
+      "category": "conmemorativa"
+    },
+    "rop-12": {
+      "category": "conmemorativa"
+    },
+    "rop-13": {
+      "category": "conmemorativa"
+    },
+    "rop-14": {
+      "category": "conmemorativa"
+    },
+    "rop-15": {
+      "category": "conmemorativa"
+    },
+    "rop-16": {
+      "category": "conmemorativa"
+    },
+    "rop-17": {
+      "category": "conmemorativa"
+    },
+    "rop-18": {
+      "category": "conmemorativa"
+    },
+    "rop-19": {
+      "category": "conmemorativa"
+    },
+    "rop-20": {
+      "category": "conmemorativa"
+    },
+    "rop-21": {
+      "category": "conmemorativa"
+    },
+    "rop-22": {
+      "category": "conmemorativa"
+    },
+    "rop-23": {
+      "category": "conmemorativa"
+    },
+    "rop-24": {
+      "category": "conmemorativa"
+    },
+    "rop-25": {
+      "category": "conmemorativa"
+    },
+    "rop-26": {
+      "category": "conmemorativa"
+    },
+    "rec-01": {
+      "category": "conmemorativa"
+    },
+    "rec-02": {
+      "category": "conmemorativa"
+    },
+    "rec-03": {
+      "category": "conmemorativa"
+    },
+    "fau-01": {
+      "category": "conmemorativa"
+    },
+    "fau-02": {
+      "category": "conmemorativa"
+    },
+    "fau-03": {
+      "category": "conmemorativa"
+    },
+    "fau-04": {
+      "category": "conmemorativa"
+    },
+    "fau-05": {
+      "category": "conmemorativa"
+    },
+    "fau-06": {
+      "category": "conmemorativa"
+    },
+    "fau-07": {
+      "category": "conmemorativa"
+    },
+    "fau-08": {
+      "category": "conmemorativa"
+    },
+    "fau-09": {
+      "category": "conmemorativa"
+    },
+    "fau-10": {
+      "category": "conmemorativa"
+    },
+    "con-01": {
+      "category": "conmemorativa"
+    },
+    "con-02": {
+      "category": "conmemorativa"
+    },
+    "con-03": {
+      "category": "conmemorativa"
+    },
+    "con-04": {
+      "category": "conmemorativa"
+    },
+    "con-05": {
+      "category": "conmemorativa"
+    },
+    "con-06": {
+      "category": "conmemorativa"
+    },
+    "con-07": {
+      "category": "conmemorativa"
+    },
+    "con-08": {
+      "category": "conmemorativa"
+    },
+    "con-09": {
+      "category": "conmemorativa"
+    },
+    "muj-01": {
+      "category": "conmemorativa"
+    },
+    "muj-02": {
+      "category": "conmemorativa"
+    },
+    "muj-03": {
+      "category": "conmemorativa"
+    },
+    "cer-01": {
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2024,
+      "source": "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-01-periodo-formativo-afiche.pdf"
+    },
+    "cer-02": {
+      "category": "conmemorativa"
+    },
+    "cer-03": {
+      "category": "conmemorativa"
+    },
+    "cer-04": {
+      "category": "conmemorativa"
+    },
+    "cer-05": {
+      "category": "conmemorativa"
+    },
+    "bic-01": {
+      "category": "conmemorativa"
+    },
+    "bic-02": {
+      "category": "conmemorativa"
+    },
+    "bic-03": {
+      "category": "conmemorativa"
+    },
+    "bic-04": {
+      "category": "conmemorativa"
+    },
+    "bic-05": {
+      "category": "conmemorativa"
+    },
+    "bic-06": {
+      "category": "conmemorativa"
+    },
+    "bic-07": {
+      "category": "conmemorativa"
+    },
+    "bic-08": {
+      "category": "conmemorativa"
+    },
+    "bic-09": {
+      "category": "conmemorativa"
+    },
+    "pla-01": {
+      "category": "conmemorativa"
+    },
+    "pla-02": {
+      "category": "conmemorativa"
+    },
+    "pla-03": {
+      "category": "conmemorativa"
+    },
+    "pla-04": {
+      "category": "conmemorativa"
+    },
+    "pla-05": {
+      "category": "conmemorativa"
+    },
+    "pla-06": {
+      "category": "conmemorativa"
+    },
+    "pla-07": {
+      "category": "conmemorativa"
+    },
+    "pla-08": {
+      "category": "conmemorativa"
+    },
+    "pla-09": {
+      "category": "conmemorativa"
+    },
+    "pla-10": {
+      "category": "conmemorativa"
+    }
+  }
+}

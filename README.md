@@ -1,6 +1,6 @@
 # Colecciona.pe
 
-Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. La primera versión incluye los 26 diseños de la serie Riqueza y Orgullo del Perú, con inicio, navegación inferior, búsqueda, filtros, fichas, cantidades guardadas sin conexión y exportación CSV.
+Álbum de colecciones peruano para Android, con una base local y diseño preparado para crecer. El catálogo incluye 75 fichas en ocho series, entre ellas los 26 diseños de Riqueza y Orgullo del Perú, con inicio, navegación inferior, búsqueda, filtros, fichas, cantidades guardadas sin conexión y exportación CSV.
 
 ## Estado real
 
@@ -15,11 +15,11 @@ Abrir el proyecto con Android Studio, instalar Android SDK 36 y usar JDK 17. Eje
 
 ## Datos y atribución
 
-Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso proceden de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944), recuperada en su resolución original de 1656 × 630 píxeles. Cada moneda ocupa aproximadamente 100 × 100 píxeles, por lo que el detalle ampliado sigue siendo limitado. La fecha de la Estela de Raimondi se contrastó con la [Circular 043-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-043-2010-BCRP.pdf). Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
+Los nombres, regiones y años del catálogo proceden del [BCRP, folleto institucional, páginas 40 y 41](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf). El catálogo inicial no pretende abarcar todas las emisiones del Perú. Las 26 imágenes de referencia del reverso proceden de la lámina oficial del BCRP publicada en [su cuenta institucional](https://x.com/bcrpoficial/status/781960431795666944), recuperada en el recurso local de 500 × 600 píxeles. Cada moneda ocupa aproximadamente 100 × 100 píxeles, por lo que el detalle ampliado sigue siendo limitado. La fecha de la Estela de Raimondi se contrastó con la [Circular 043-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-043-2010-BCRP.pdf). Los años de Huarautambo y Cerámica Vicús se contrastaron con la memoria del BCRP de 2015. Véase [plan y referencias](docs/PLAN.md).
 
 ## Fotografía y copia manual
 
-La pestaña Escanear abre la cámara o galería y marca hasta cinco objetos mediante detección experimental en el dispositivo y permite registrar monedas manualmente a partir de la fotografía. Los objetos detectados no son necesariamente monedas; todavía no identifica diseños ni registra cantidades automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
+La pestaña Escanear abre la cámara o galería y marca hasta cinco objetos mediante detección experimental en el dispositivo y permite registrar monedas manualmente a partir de la fotografía. Los objetos detectados no son necesariamente monedas; ofrece sugerencias visuales experimentales que requieren confirmación; no registra cantidades automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
 
 
 ## Antes de publicar
@@ -39,3 +39,5 @@ Como alternativas, solicitar permiso por escrito o emplear fotografías propias 
 `python experiments/evaluate_matcher.py` ejecuta una línea base independiente sobre imágenes locales en `eval/<id_moneda>/`. Es necesaria la biblioteca Pillow. El procedimiento excluye cada foto de prueba de las referencias y calcula top-1, top-3 y una matriz agrupada por serie. Las imágenes de objetos van en `eval/non_coin/`; la tasa de falsos positivos requiere un umbral elegido con datos separados (`--threshold`). Esta línea base no reproduce el motor Android y no mide el rendimiento de cámara. Todavía no hay métricas de precisión medidas: se necesitan fotografías reales y una evaluación independiente.
 
 La detección de bordes circulares de la cámara es experimental: sirve para localizar un posible objeto redondo, no para verificar que sea una moneda ni identificarla. Los resultados dependen del contraste, reflejos, enfoque y posición; deben probarse con fotos reales. En esta rama, el flujo de integración ejecuta solo pruebas unitarias y no genera APK.
+
+Las especificaciones técnicas están en `app/src/main/assets/coin_specs.json`, separadas por moneda y con fuente cuando hay datos técnicos. El año grabado y la fecha de circulación son campos distintos; los datos no verificados se muestran como pendientes. La presencia de una ficha no garantiza que todos sus datos hayan sido contrastados individualmente.

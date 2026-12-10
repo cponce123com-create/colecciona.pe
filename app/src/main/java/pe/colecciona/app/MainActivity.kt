@@ -319,6 +319,19 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
                         }
                     }
                 }
+                if (filter == "Todas" && query.isBlank()) {
+                    val pending = (denominator - members.size).coerceAtLeast(0)
+                    repeat(pending) { index ->
+                        item(key = "pending-${series.id}-$index") {
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(48.dp))
+                                    Text("Próximamente / por registrar", textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -439,8 +452,20 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
             visualDetails.forEachIndexed { index, detail -> Text("${index + 1}. $detail", style = MaterialTheme.typography.bodyMedium) }
         }
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        Text("Ámbito: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}", style = MaterialTheme.typography.bodyLarge)
-        Text("Consulta el BCRP para las especificaciones técnicas de esta emisión.", style = MaterialTheme.typography.bodySmall)
+        val specs by produceState<Map<String, CoinSpecs>?>(null) {
+            value = withContext(Dispatchers.IO) { runCatching { context.assets.open("coin_specs.json").bufferedReader().use { CoinSpecs.parse(it.readText()) } }.getOrDefault(emptyMap()) }
+        }
+        val info = specs?.get(coin.id)
+        if (specs == null) Text("Cargando datos técnicos…") else if (info == null) Text("Datos técnicos por verificar") else {
+            val fields = listOf(
+                "Valor facial" to info.faceValue, "Material" to info.material,
+                "Diámetro" to info.diameterMm?.let { "$it mm" }, "Peso" to info.weightG?.let { "$it g" },
+                "Canto" to info.edge, "Emisión máxima" to info.mintage?.toString(),
+                "Fecha de circulación" to info.circulationDate, "Año grabado" to info.mintYear?.toString()
+            )
+            fields.forEach { (label, value) -> Text("$label: ${value ?: "por verificar"}", style = MaterialTheme.typography.bodyMedium) }
+            info.source?.let { source -> TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source))) } }) { Text("Consultar fuente de los datos técnicos ↗") } }
+        }
         PairImages.get(coin)?.let { pair -> TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pair.source))) } }) { Text("Fuente de la imagen: ${pair.credit} ↗") } }
         if (coin.id.startsWith("fau-")) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FaunaImages.source))) } }) { Text("Fuente de la imagen: Colecciones chéveres ↗") }
         TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Catalog.sourceOf(coin)))) } }) { Text(if (coin.id.startsWith("con-")) "Ver afiche o folleto del BCRP ↗" else "Consultar fuente BCRP ↗") }

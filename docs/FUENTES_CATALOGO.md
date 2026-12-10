@@ -2,7 +2,7 @@
 
 ## Imágenes
 
-La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en su tamaño original de 1656 × 630 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las imágenes individuales añadidas posteriormente se documentan en los apartados siguientes.
+La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en el recurso local de 500 × 600 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las imágenes individuales añadidas posteriormente se documentan en los apartados siguientes.
 
 ## Corrección documental
 
@@ -78,3 +78,7 @@ La moneda de la Marina fue puesta en circulación el 2 de junio de 2021, según 
 | pla-08 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_FAP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_FAP/1.png) |
 | pla-09 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_Palma/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_Palma/1.png) |
 | pla-10 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_ENSABA/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_ENSABA/1.png) |
+
+## Datos técnicos por moneda
+
+`coin_specs.json` conserva campos opcionales por identificador. La primera ficha con especificaciones individuales corresponde a Período Formativo (`cer-01`): valor, aleación, peso, diámetro, canto, año de acuñación y emisión máxima proceden del afiche del BCRP indicado en el registro. Los demás campos ausentes se muestran por verificar; los valores de la serie no se propagan automáticamente. El modelo separa la fecha de circulación del año grabado.
