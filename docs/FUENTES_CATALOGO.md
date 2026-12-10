@@ -81,4 +81,8 @@ La moneda de la Marina fue puesta en circulación el 2 de junio de 2021, según 
 
 ## Datos técnicos por moneda
 
-`coin_specs.json` conserva campos opcionales por identificador. La primera ficha con especificaciones individuales corresponde a Período Formativo (`cer-01`): valor, aleación, peso, diámetro, canto, año de acuñación y emisión máxima proceden del afiche del BCRP indicado en el registro. Los demás campos ausentes se muestran por verificar; los valores de la serie no se propagan automáticamente. El modelo separa la fecha de circulación del año grabado.
+`coin_specs.json` conserva campos opcionales por identificador. Una ficha con especificaciones individuales corresponde a Período Formativo (`cer-01`): valor, aleación, peso, diámetro, canto, año de acuñación y emisión máxima proceden del afiche del BCRP indicado en el registro. Los demás campos ausentes se muestran por verificar; los valores de la serie no se propagan automáticamente. El modelo separa la fecha de circulación del año grabado.
+
+## Lote de fichas contrastadas
+
+El [folleto institucional del BCRP](https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf), páginas 40–43, declara las características comunes de las 26 monedas Riqueza y Orgullo: denominación S/ 1, aleación alpaca, 25,50 mm, 7,32 g y canto estriado. No se deduce de esto la tirada individual ni el año de acuñación. La [Circular 009-2010-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-009-2010-BCRP.pdf) respalda por separado la fecha, acuñación y emisión del Tumi. El mismo folleto indica la denominación de las series Recursos Naturales, Fauna y Constructores, y la aleación de La Mujer. Los campos no documentados individualmente permanecen vacíos.

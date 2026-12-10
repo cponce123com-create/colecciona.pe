@@ -2,157 +2,366 @@
   "version": 1,
   "coins": {
     "rop-01": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/. 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2010/Circular-009-2010-BCRP.pdf",
+      "mintage": 10000000,
+      "mint_year": 2010,
+      "circulation_date": "24 de marzo de 2010"
     },
     "rop-02": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-03": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-04": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-05": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-06": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-07": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-08": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-09": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-10": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-11": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-12": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-13": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-14": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-15": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-16": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-17": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-18": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-19": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-20": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-21": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-22": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-23": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-24": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-25": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rop-26": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rec-01": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rec-02": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "rec-03": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-01": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-02": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-03": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-04": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-05": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-06": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-07": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-08": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-09": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "fau-10": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-01": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-02": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-03": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-04": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-05": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-06": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-07": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-08": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "con-09": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "face_value": "S/ 1,00",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "muj-01": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "material": "Alpaca",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "muj-02": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "material": "Alpaca",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "muj-03": {
-      "category": "conmemorativa"
+      "category": "conmemorativa",
+      "material": "Alpaca",
+      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
     },
     "cer-01": {
       "category": "conmemorativa",

@@ -9,8 +9,11 @@ class CoinSpecsTest {
     @Test fun assetCoversCatalogWithoutInventingFacts() {
         val specs = CoinSpecs.parse(json)
         assertEquals(Catalog.coins.map { it.id }.toSet(), specs.keys)
-        assertNull(specs.getValue("rop-01").mintYear)
-        assertNull(specs.getValue("rop-01").circulationDate)
+        assertEquals(2010, specs.getValue("rop-01").mintYear)
+        assertEquals("24 de marzo de 2010", specs.getValue("rop-01").circulationDate)
+        assertNull(specs.getValue("rop-02").mintYear)
+        assertNull(specs.getValue("rop-02").mintage)
+        assertEquals(25.5, specs.getValue("rop-02").diameterMm!!, 0.001)
         val ceramic = specs.getValue("cer-01")
         assertEquals(2024, ceramic.mintYear)
         assertEquals(10_000_000L, ceramic.mintage)
