@@ -50,6 +50,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var message by remember { mutableStateOf<String?>(null) }
     var liveCandidates by remember { mutableStateOf<List<CoinMatcher.Suggestion>>(emptyList()) }
     var liveStable by remember { mutableStateOf(false) }
+    var circleVisible by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
@@ -116,14 +117,16 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                             if (!disposed.get()) { referenceCount = count; referencesLoaded = true }
                                         }
                                     }
-                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(photo, rect, templates) else emptyList()
+                                    val coinBounds = if (!captureMode) CoinCircle.detect(photo) else null
+                                    val candidates = if (coinBounds != null) CoinMatcher.rankLearned(photo, coinBounds, templates) else emptyList()
                                     val stable = if (!captureMode) evidence.observe(candidates) else false
                                     if (!captureMode) ContextCompat.getMainExecutor(context).execute {
-                                        if (!disposed.get() && !paused.get()) { liveCandidates = candidates; liveStable = stable }
+                                        if (!disposed.get() && !paused.get()) { liveCandidates = candidates; liveStable = stable; circleVisible = coinBounds != null }
                                     }
                                     val manual = !captureMode && reviewRequested.getAndSet(false)
                                     if (manual && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
-                                        val crop = photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte")
+                                        val b = coinBounds ?: rect
+                                        val crop = Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height())
                                         ContextCompat.getMainExecutor(context).execute {
                                             if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
                                         }
@@ -170,7 +173,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         }
         Text(if (captureMode) "Encaja una moneda en el círculo y toca Enfocar si lo necesitas." else "Centra y enfoca la moneda. Revisa las opciones antes de agregarla.", style = MaterialTheme.typography.bodySmall)
         if (!captureMode && granted && match == null && referenceCount > 0) {
-            Text(if (liveStable) "Sugerencias visuales" else "Sugerencias visuales inestables", style = MaterialTheme.typography.titleSmall)
+            Text(if (!circleVisible) "Busca un borde circular dentro de la guía" else if (liveStable) "Sugerencias visuales" else "Sugerencias visuales inestables", style = MaterialTheme.typography.titleSmall)
             liveCandidates.take(3).forEach { candidate ->
                 val name = Catalog.coins.firstOrNull { it.id == candidate.coinId }?.name
                 if (name != null) Text("$name · sugerencia sin calibrar", style = MaterialTheme.typography.labelSmall)

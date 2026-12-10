@@ -37,3 +37,5 @@ Como alternativas, solicitar permiso por escrito o emplear fotografías propias 
 ### Evaluación experimental del reconocimiento
 
 `python experiments/evaluate_matcher.py` ejecuta una línea base independiente sobre imágenes locales en `eval/<id_moneda>/`. Es necesaria la biblioteca Pillow. El procedimiento excluye cada foto de prueba de las referencias y calcula top-1, top-3 y una matriz agrupada por serie. Las imágenes de objetos van en `eval/non_coin/`; la tasa de falsos positivos requiere un umbral elegido con datos separados (`--threshold`). Esta línea base no reproduce el motor Android y no mide el rendimiento de cámara. Todavía no hay métricas de precisión medidas: se necesitan fotografías reales y una evaluación independiente.
+
+La detección de bordes circulares de la cámara es experimental: sirve para localizar un posible objeto redondo, no para verificar que sea una moneda ni identificarla. Los resultados dependen del contraste, reflejos, enfoque y posición; deben probarse con fotos reales. En esta rama, el flujo de integración ejecuta solo pruebas unitarias y no genera APK.
