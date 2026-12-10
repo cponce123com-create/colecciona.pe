@@ -7,7 +7,11 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.lifecycle.Observer
+import androidx.camera.core.ZoomState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -30,7 +34,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private data class LiveMatch(val candidates: List<CoinMatcher.Suggestion>, val image: Bitmap, val automatic: Boolean)
+private data class LiveMatch(val candidates: List<CoinMatcher.Suggestion>, val image: Bitmap)
 
 @Composable
 internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onCapture: (Bitmap) -> Unit) {
@@ -44,6 +48,11 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var liveCandidate by remember { mutableStateOf<CoinMatcher.Suggestion?>(null) }
+    var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var minZoom by remember { mutableFloatStateOf(1f) }
+    var maxZoom by remember { mutableFloatStateOf(1f) }
     val paused = remember { AtomicBoolean(false) }
     val captureRequested = remember { AtomicBoolean(false) }
     val reviewRequested = remember { AtomicBoolean(false) }
@@ -56,6 +65,8 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             var provider: ProcessCameraProvider? = null
             var preview: Preview? = null
             var analysis: ImageAnalysis? = null
+            var zoomObserver: Observer<ZoomState>? = null
+            var camera: Camera? = null
             val disposed = AtomicBoolean(false)
             future.addListener({
                 if (!disposed.get()) try {
@@ -63,8 +74,6 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                     var lastTime = 0L
-                    var previous: String? = null
-                    var stable = 0
                     var learnedTemplates: List<Pair<String, IntArray>>? = null
                     var failures = 0
                     analysis!!.setAnalyzer(executor) { frame ->
@@ -93,17 +102,15 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         }
                                     }
                                     val candidates = if (!captureMode) CoinMatcher.rankLearned(upright, rect, learnedTemplates.orEmpty()) else emptyList()
-                                    val found = candidates.firstOrNull()?.takeIf { it.similarity >= .42 }
-                                    if (found == null) { previous = null; stable = 0 }
-                                    else if (found.coinId == previous) stable++ else { previous = found.coinId; stable = 1 }
+                                    if (!captureMode) ContextCompat.getMainExecutor(context).execute {
+                                        if (!disposed.get() && !paused.get()) liveCandidate = candidates.firstOrNull()
+                                    }
                                     val manual = !captureMode && reviewRequested.getAndSet(false)
-                                    if ((stable >= 2 || manual) && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
+                                    if (manual && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
                                         val crop = Bitmap.createBitmap(upright, rect.left, rect.top, rect.width(), rect.height())
-                                        val automatic = !manual && stable >= 2
                                         ContextCompat.getMainExecutor(context).execute {
-                                            if (!disposed.get()) { chosenId = if (automatic) candidates.first().coinId else null; match = LiveMatch(candidates, crop, automatic) } else crop.recycle()
+                                            if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
                                         }
-                                        previous = null; stable = 0
                                     } else if (manual && candidates.isEmpty()) {
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay detalle suficiente para comparar. Acerca y enfoca la moneda, o enseña otra foto." }
                                     }
@@ -118,12 +125,19 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                         }
                         finally { frame.close() }
                     }
-                    provider!!.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview!!, analysis!!)
+                    camera = provider!!.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview!!, analysis!!)
+                    boundCamera = camera
+                    zoomObserver = Observer { state ->
+                        zoomRatio = state.zoomRatio; minZoom = state.minZoomRatio; maxZoom = state.maxZoomRatio
+                    }
+                    camera!!.cameraInfo.zoomState.observe(owner, zoomObserver!!)
                 } catch (_: Exception) { error = "No se pudo iniciar la cámara. Prueba el registro por fotografía." }
             }, ContextCompat.getMainExecutor(context))
             onDispose {
                 disposed.set(true)
                 analysis?.clearAnalyzer()
+                zoomObserver?.let { camera?.cameraInfo?.zoomState?.removeObserver(it) }
+                boundCamera = null
                 provider?.let { p -> preview?.let { p.unbind(it) }; analysis?.let { p.unbind(it) } }
                 executor.shutdown()
             }
@@ -134,7 +148,13 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             TextButton(onClick = onClose) { Text("‹ Volver") }
             Text(if (captureMode) "Fotografiar moneda" else "Cámara en vivo", style = MaterialTheme.typography.titleLarge)
         }
-        Text(if (captureMode) "Encaja una sola moneda dentro del círculo, con el diseño hacia arriba. La zona del círculo se usará como referencia." else "Encaja la moneda en el círculo y mantén el teléfono quieto. Confirma la coincidencia antes de agregarla.")
+        Text(if (captureMode) "Encaja una moneda en el círculo y toca Enfocar si lo necesitas." else "Centra y enfoca la moneda. Revisa las opciones antes de agregarla.", style = MaterialTheme.typography.bodySmall)
+        if (!captureMode && granted && match == null && refs > 0) {
+            val candidate = liveCandidate
+            val candidateName = candidate?.let { item -> Catalog.coins.firstOrNull { it.id == item.coinId }?.name }
+            Text(if (candidate == null || candidateName == null) "Similitud visual: —" else "Similitud visual: ${SimilarityDisplay.percent(candidate.similarity)} % · $candidateName", style = MaterialTheme.typography.titleSmall)
+            Text("Estimación visual; no confirma que sea una moneda ni garantiza su identidad.", style = MaterialTheme.typography.labelSmall)
+        }
         if (!captureMode && refs == 0) Text("Aún no hay fotos de referencia. Registra primero una moneda con una fotografía para enseñarle a la app.", color = MaterialTheme.colorScheme.error)
         if (!granted) Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -150,14 +170,35 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                 } else Image(current.image.asImageBitmap(), contentDescription = "Imagen capturada para revisión", modifier = Modifier.fillMaxSize())
             }
         }
+        if (granted && match == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                fun setZoom(requested: Float) {
+                    val camera = boundCamera ?: return
+                    val zoom = requested.coerceIn(minZoom, maxZoom)
+                    val future = camera.cameraControl.setZoomRatio(zoom)
+                    future.addListener({ try { future.get() } catch (_: Exception) { message = "No se pudo cambiar el zoom." } }, ContextCompat.getMainExecutor(context))
+                }
+                FilterChip(selected = zoomRatio < 1.5f, onClick = { setZoom(1f) }, enabled = boundCamera != null && minZoom <= 1f && maxZoom >= 1f, label = { Text("1×") })
+                FilterChip(selected = zoomRatio >= 1.5f, onClick = { setZoom(2f) }, enabled = boundCamera != null && maxZoom >= 2f, label = { Text("2×") })
+                OutlinedButton(onClick = {
+                    try {
+                        val point = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
+                        val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS).build()
+                        boundCamera?.cameraControl?.startFocusAndMetering(action)
+                        message = "Ajustando el enfoque…"
+                    } catch (_: Exception) { message = "No se pudo solicitar el enfoque." }
+                }, enabled = boundCamera != null) { Text("Enfocar") }
+            }
+            if (boundCamera != null && maxZoom < 2f) Text("El zoom 2× no está disponible en esta cámara.", style = MaterialTheme.typography.labelSmall)
+        }
         if (captureMode && granted && error == null) Button(onClick = { captureRequested.set(true) }, modifier = Modifier.fillMaxWidth()) { Text("Tomar foto dentro del círculo") }
         if (!captureMode && granted && match == null && refs > 0) {
-            Text("Buscando entre tus fotos de referencia…", style = MaterialTheme.typography.bodySmall)
+            Text("La cámara sigue activa hasta que elijas revisar.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, modifier = Modifier.fillMaxWidth()) { Text("Ver posibles monedas") }
         }
         val current = match
         if (current != null) {
-            Text(if (current.automatic) "Posible coincidencia: comprueba el diseño" else "Elige una opción solo si coincide", style = MaterialTheme.typography.titleMedium)
+            Text("Elige una opción solo si coincide", style = MaterialTheme.typography.titleMedium)
             current.candidates.forEach { suggestion ->
                 val candidate = Catalog.coins.firstOrNull { it.id == suggestion.coinId }
                 if (candidate != null) {

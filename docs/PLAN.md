@@ -63,3 +63,7 @@ El botón Tomar foto usa ahora la cámara integrada con una guía circular. La i
 ## Comparación más tolerante
 
 El reconocimiento en vivo compara cada referencia en ambos sentidos con varios giros, desplazamientos y escalas. Se promedian muestras de píxeles y se redujo el umbral de sugerencia automática; no es una probabilidad calibrada. Se muestran hasta tres posibles diseños y se puede solicitar una revisión manual. Todas las opciones requieren confirmación explícita antes de modificar la colección. La comparación usa hasta cinco fotos recientes por diseño en cada sesión; todavía falta evaluar exactitud y falsos positivos con fotografías reales en diferentes teléfonos.
+
+## Cámara: similitud y controles
+
+El escáner muestra la correlación visual como porcentaje orientativo, no calibrado como probabilidad ni como prueba de que haya una moneda. No captura automáticamente; el usuario decide cuándo revisar candidatas y debe confirmar antes de registrar. La cámara ofrece zoom 1×/2× si el dispositivo lo permite y enfoque al centro bajo petición. El zoom digital no sustituye la capacidad de enfoque cercano de cada cámara. Se requieren pruebas en dispositivos reales.
