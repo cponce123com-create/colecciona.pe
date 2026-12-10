@@ -311,6 +311,9 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingRestore by remember { mutableStateOf<List<CollectionCount>?>(null) }
+    var pendingZip by remember { mutableStateOf<PhotoBackup.Prepared?>(null) }
+    var restoringZip by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { pendingZip?.directory?.deleteRecursively() } }
     var message by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -328,8 +331,20 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
                     val stream = context.contentResolver.openOutputStream(uri) ?: error("archivo")
                     PhotoBackup.export(context, records, stream)
                 }
-                message = "Copia ZIP guardada con $count fotos. La restauración de fotos todavía está en desarrollo."
+                message = "Copia ZIP guardada con $count fotos."
             } catch (_: Exception) { message = "No se pudo guardar el ZIP. Comprueba el tamaño de las fotos y el espacio disponible." }
+        }
+    }
+    val restorePhotos = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri) ?: error("archivo")
+                    PhotoBackup.prepare(context, input)
+                }
+                pendingZip?.directory?.deleteRecursively()
+                pendingZip = prepared
+            } catch (_: Exception) { message = "El ZIP no es válido o contiene fotos incompatibles. No se cambió tu colección." }
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -347,7 +362,19 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
         OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/*")) }) { Text("Restaurar") }
     }
     OutlinedButton(onClick = { savePhotos.launch("colecciona-con-fotos.zip") }) { Text("Exportar copia con fotos") }
-    Text("El ZIP conserva las fotos como archivos. La restauración directa de fotos aún no está disponible.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { restorePhotos.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Restaurar copia con fotos") }
+    Text("Al restaurar el ZIP, se reemplazan las cantidades y se añaden las fotos sin borrar las existentes.", style = MaterialTheme.typography.bodySmall)
+    pendingZip?.let { copy ->
+        AlertDialog(onDismissRequest = { if (!restoringZip) { copy.directory.deleteRecursively(); pendingZip = null } },
+            title = { Text("¿Restaurar copia con fotos?") },
+            text = { Text("Se reemplazarán las cantidades y se añadirán ${copy.files.size} fotos. Las fotos actuales se conservarán.") },
+            confirmButton = { TextButton(enabled = !restoringZip, onClick = { restoringZip = true; scope.launch {
+                try { PhotoBackup.restore(context, dao, copy); message = "Colección y fotos restauradas." }
+                catch (_: Exception) { message = "No se pudo restaurar la copia." }
+                finally { pendingZip = null; restoringZip = false }
+            } }) { Text("Restaurar") } },
+            dismissButton = { TextButton(enabled = !restoringZip, onClick = { copy.directory.deleteRecursively(); pendingZip = null }) { Text("Cancelar") } })
+    }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     pendingRestore?.let { copy ->
         AlertDialog(onDismissRequest = { pendingRestore = null }, title = { Text("¿Restaurar colección?") }, text = { Text("La copia contiene ${copy.sumOf { it.quantity }} monedas en ${copy.count { it.quantity > 0 }} diseños. Reemplazará toda la colección guardada en este dispositivo.") }, confirmButton = { TextButton(onClick = { scope.launch { try { dao.restore(copy); message = "Colección restaurada." } catch (_: Exception) { message = "No se pudo restaurar la colección." }; pendingRestore = null } }) { Text("Restaurar") } }, dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancelar") } })
