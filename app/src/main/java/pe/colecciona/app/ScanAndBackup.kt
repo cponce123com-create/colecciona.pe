@@ -321,6 +321,17 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
             } catch (_: Exception) { message = "No se pudo guardar la copia." }
         }
     }
+    val savePhotos = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val count = withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri) ?: error("archivo")
+                    PhotoBackup.export(context, records, stream)
+                }
+                message = "Copia ZIP guardada con $count fotos. La restauración de fotos todavía está en desarrollo."
+            } catch (_: Exception) { message = "No se pudo guardar el ZIP. Comprueba el tamaño de las fotos y el espacio disponible." }
+        }
+    }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
@@ -335,6 +346,8 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
         OutlinedButton(onClick = { save.launch("colecciona-respaldo.json") }) { Text("Guardar copia") }
         OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/*")) }) { Text("Restaurar") }
     }
+    OutlinedButton(onClick = { savePhotos.launch("colecciona-con-fotos.zip") }) { Text("Exportar copia con fotos") }
+    Text("El ZIP conserva las fotos como archivos. La restauración directa de fotos aún no está disponible.", style = MaterialTheme.typography.bodySmall)
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     pendingRestore?.let { copy ->
         AlertDialog(onDismissRequest = { pendingRestore = null }, title = { Text("¿Restaurar colección?") }, text = { Text("La copia contiene ${copy.sumOf { it.quantity }} monedas en ${copy.count { it.quantity > 0 }} diseños. Reemplazará toda la colección guardada en este dispositivo.") }, confirmButton = { TextButton(onClick = { scope.launch { try { dao.restore(copy); message = "Colección restaurada." } catch (_: Exception) { message = "No se pudo restaurar la colección." }; pendingRestore = null } }) { Text("Restaurar") } }, dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancelar") } })

@@ -11,10 +11,12 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "collection_counts")
-data class CollectionCount(@PrimaryKey val coinId: String, val quantity: Int) {
+data class CollectionCount(@PrimaryKey val coinId: String, val quantity: Int, val condition: String? = null, val notes: String? = null, val updatedAt: Long? = null) {
     init { require(quantity in 0..1_000_000) { "Cantidad fuera de rango" } }
 }
 
@@ -46,13 +48,21 @@ interface CollectionDao {
     suspend fun remove(id: String)
 }
 
-@Database(entities = [CollectionCount::class], version = 1, exportSchema = false)
+@Database(entities = [CollectionCount::class], version = 2, exportSchema = true)
 abstract class CollectionDatabase : RoomDatabase() {
     abstract fun counts(): CollectionDao
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE collection_counts ADD COLUMN `condition` TEXT")
+                db.execSQL("ALTER TABLE collection_counts ADD COLUMN `notes` TEXT")
+                db.execSQL("ALTER TABLE collection_counts ADD COLUMN `updatedAt` INTEGER")
+            }
+        }
         @Volatile private var instance: CollectionDatabase? = null
         fun get(context: Context): CollectionDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, CollectionDatabase::class.java, "colecciona.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
     }
