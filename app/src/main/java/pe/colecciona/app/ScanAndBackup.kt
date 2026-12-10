@@ -205,6 +205,23 @@ fun ScanScreen(dao: CollectionDao) {
                 }
             }
             item { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = singleCoinPhoto, onCheckedChange = { singleCoinPhoto = it }); Text("La foto contiene una sola moneda centrada") } }
+            item { OutlinedButton(onClick = {
+                val confirmed = assigned.toMap()
+                val manualSingle = pending.singleOrNull()?.takeIf { confirmed.isEmpty() && singleCoinPhoto }
+                saving = true
+                scope.launch {
+                    try {
+                        val n = withContext(Dispatchers.IO) {
+                            var number = 0
+                            confirmed.forEach { (index, id) -> if (index in rectangles.indices && runCatching { CoinReferences.save(context, id, image, rectangles[index]) }.getOrDefault(false)) number++ }
+                            if (manualSingle != null && runCatching { CoinReferences.save(context, manualSingle, image, Rect(0, 0, image.width, image.height)) }.getOrDefault(false)) number++
+                            number
+                        }
+                        if (n > 0) { referenceMessage = "$n foto(s) guardadas como referencia. No se modificó tu colección."; pending = emptyList(); assigned = emptyMap(); selectedObject = null; error = null }
+                        else error = "No se pudo guardar la foto como referencia."
+                    } finally { saving = false }
+                }
+            }, enabled = !saving && (assigned.isNotEmpty() || (singleCoinPhoto && pending.size == 1)), modifier = Modifier.fillMaxWidth()) { Text("Enseñar sin sumar moneda") } }
             item { Button(onClick = {
                 val copy = combined
                 saving = true
