@@ -59,3 +59,7 @@ Las fotos confirmadas se guardan en el almacenamiento privado del dispositivo po
 ## Cámara: encuadre y referencias
 
 El botón Tomar foto usa ahora la cámara integrada con una guía circular. La imagen de referencia se guarda con recorte circular transparente y las referencias JPEG previas siguen siendo compatibles. El analizador de cámara mapea el círculo visible al fotograma con la geometría de la vista y mantiene las referencias en memoria durante la sesión. Se ajustó el umbral de la coincidencia experimental: la aplicación sigue pidiendo aceptación y no debe interpretarse como verificación de autenticidad. Se requieren pruebas en teléfonos con distintas relaciones de aspecto y con monedas reales; la sensibilidad y los falsos positivos aún no están medidos.
+
+## Comparación más tolerante
+
+El reconocimiento en vivo compara cada referencia en ambos sentidos con varios giros, desplazamientos y escalas. Se promedian muestras de píxeles y se redujo el umbral de sugerencia automática; no es una probabilidad calibrada. Se muestran hasta tres posibles diseños y se puede solicitar una revisión manual. Todas las opciones requieren confirmación explícita antes de modificar la colección. La comparación usa hasta cinco fotos recientes por diseño en cada sesión; todavía falta evaluar exactitud y falsos positivos con fotografías reales en diferentes teléfonos.

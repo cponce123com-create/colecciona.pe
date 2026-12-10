@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private data class LiveMatch(val coinId: String, val image: Bitmap)
+private data class LiveMatch(val candidates: List<CoinMatcher.Suggestion>, val image: Bitmap, val automatic: Boolean)
 
 @Composable
 internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onCapture: (Bitmap) -> Unit) {
@@ -40,11 +40,13 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     var match by remember { mutableStateOf<LiveMatch?>(null) }
+    var chosenId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val paused = remember { AtomicBoolean(false) }
     val captureRequested = remember { AtomicBoolean(false) }
+    val reviewRequested = remember { AtomicBoolean(false) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val refs = remember { CoinReferences.files(context).size }
     if (granted) {
@@ -64,6 +66,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     var previous: String? = null
                     var stable = 0
                     var learnedTemplates: List<Pair<String, IntArray>>? = null
+                    var failures = 0
                     analysis!!.setAnalyzer(executor) { frame ->
                         try {
                             val now = android.os.SystemClock.elapsedRealtime()
@@ -83,22 +86,36 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         paused.set(true)
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) onCapture(crop) else crop.recycle() }
                                     }
-                                    if (!captureMode && learnedTemplates == null) learnedTemplates = CoinMatcher.loadLearned(context)
-                                    val found = if (!captureMode) CoinMatcher.matchLearned(upright, rect, learnedTemplates.orEmpty()) else null
-                                    if (found == null) { previous = null; stable = 0 }
-                                    else {
-                                        if (found.coinId == previous) stable++ else { previous = found.coinId; stable = 1 }
-                                        if (stable >= 3 && paused.compareAndSet(false, true)) {
-                                            val crop = Bitmap.createBitmap(upright, rect.left, rect.top, rect.width(), rect.height())
-                                            ContextCompat.getMainExecutor(context).execute {
-                                                if (!disposed.get()) match = LiveMatch(found.coinId, crop) else crop.recycle()
-                                            }
-                                            previous = null; stable = 0
+                                    if (!captureMode && learnedTemplates == null) {
+                                        learnedTemplates = CoinMatcher.loadLearned(context)
+                                        if (learnedTemplates.isNullOrEmpty() && refs > 0) ContextCompat.getMainExecutor(context).execute {
+                                            if (!disposed.get()) error = "No se pudieron cargar las fotos de referencia. Vuelve a enseñar una moneda."
                                         }
                                     }
+                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(upright, rect, learnedTemplates.orEmpty()) else emptyList()
+                                    val found = candidates.firstOrNull()?.takeIf { it.similarity >= .42 }
+                                    if (found == null) { previous = null; stable = 0 }
+                                    else if (found.coinId == previous) stable++ else { previous = found.coinId; stable = 1 }
+                                    val manual = !captureMode && reviewRequested.getAndSet(false)
+                                    if ((stable >= 2 || manual) && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
+                                        val crop = Bitmap.createBitmap(upright, rect.left, rect.top, rect.width(), rect.height())
+                                        val automatic = !manual && stable >= 2
+                                        ContextCompat.getMainExecutor(context).execute {
+                                            if (!disposed.get()) { chosenId = if (automatic) candidates.first().coinId else null; match = LiveMatch(candidates, crop, automatic) } else crop.recycle()
+                                        }
+                                        previous = null; stable = 0
+                                    } else if (manual && candidates.isEmpty()) {
+                                        ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay detalle suficiente para comparar. Acerca y enfoca la moneda, o enseña otra foto." }
+                                    }
+                                    failures = 0
                                 } finally { if (upright !== raw) upright.recycle(); raw.recycle() }
                             }
-                        } catch (_: Exception) { /* A single invalid frame must not stop the camera. */ }
+                        } catch (_: Exception) {
+                            failures++
+                            if (failures == 3) ContextCompat.getMainExecutor(context).execute {
+                                if (!disposed.get()) error = "No se pudieron analizar los fotogramas. Vuelve a abrir la cámara o prueba con una foto."
+                            }
+                        }
                         finally { frame.close() }
                     }
                     provider!!.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview!!, analysis!!)
@@ -134,27 +151,34 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             }
         }
         if (captureMode && granted && error == null) Button(onClick = { captureRequested.set(true) }, modifier = Modifier.fillMaxWidth()) { Text("Tomar foto dentro del círculo") }
-        if (!captureMode && granted && match == null && refs > 0) Text("Buscando entre tus fotos de referencia…", style = MaterialTheme.typography.bodySmall)
+        if (!captureMode && granted && match == null && refs > 0) {
+            Text("Buscando entre tus fotos de referencia…", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, modifier = Modifier.fillMaxWidth()) { Text("Ver posibles monedas") }
+        }
         val current = match
         if (current != null) {
-            val coin = Catalog.coins.firstOrNull { it.id == current.coinId }
-            if (coin != null) {
-                Text("Posible coincidencia: ¿${coin.name}?", style = MaterialTheme.typography.titleLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { match = null; current.image.recycle(); paused.set(false); message = null }, enabled = !saving) { Text("Reintentar") }
-                    Button(onClick = {
-                        saving = true
-                        scope.launch {
-                            try {
-                                dao.add(coin.id)
-                                val learned = withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, coin.id, current.image, Rect(0, 0, current.image.width, current.image.height)) }.getOrDefault(false) }
-                                match = null; current.image.recycle(); paused.set(false)
-                                message = if (learned) "Moneda agregada y nueva referencia guardada." else "Moneda agregada; no se pudo guardar otra referencia."
-                            } catch (_: Exception) { message = "No se pudo agregar la moneda." }
-                            finally { saving = false }
-                        }
-                    }, enabled = !saving) { Text(if (saving) "Guardando…" else "Aceptar y agregar") }
+            Text(if (current.automatic) "Posible coincidencia: comprueba el diseño" else "Elige una opción solo si coincide", style = MaterialTheme.typography.titleMedium)
+            current.candidates.forEach { suggestion ->
+                val candidate = Catalog.coins.firstOrNull { it.id == suggestion.coinId }
+                if (candidate != null) {
+                    FilterChip(selected = chosenId == candidate.id, onClick = { chosenId = candidate.id }, label = { Text(candidate.name) })
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { match = null; chosenId = null; current.image.recycle(); paused.set(false); message = null }, enabled = !saving) { Text("Reintentar") }
+                Button(onClick = {
+                    val coinId = chosenId ?: return@Button
+                    saving = true
+                    scope.launch {
+                        try {
+                            dao.add(coinId)
+                            val learned = withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, coinId, current.image, Rect(0, 0, current.image.width, current.image.height)) }.getOrDefault(false) }
+                            match = null; chosenId = null; current.image.recycle(); paused.set(false)
+                            message = if (learned) "Moneda agregada y nueva referencia guardada." else "Moneda agregada; no se pudo guardar otra referencia."
+                        } catch (_: Exception) { message = "No se pudo agregar la moneda." }
+                        finally { saving = false }
+                    }
+                }, enabled = !saving && chosenId != null) { Text(if (saving) "Guardando…" else "Aceptar y agregar") }
             }
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

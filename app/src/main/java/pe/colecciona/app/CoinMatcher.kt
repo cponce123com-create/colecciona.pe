@@ -40,13 +40,13 @@ internal object CoinMatcher {
         for (step in 0 until 12) {
             val angle = step * Math.PI / 6.0
             val c = cos(angle); val s = sin(angle)
-            for (dy in -1..1) for (dx in -1..1) {
+            for (scale in doubleArrayOf(.85, 1.0, 1.15)) for (dy in -1..1) for (dx in -1..1) {
                 var n = 0; var sx = 0.0; var sy = 0.0; var sxx = 0.0; var syy = 0.0; var sxy = 0.0
                 for (y in 1 until side - 1) for (x in 1 until side - 1) {
                     val xx = x - centre; val yy = y - centre
                     if (xx * xx + yy * yy > 36.0) continue
-                    val px = (centre + xx * c - yy * s + dx).roundToInt()
-                    val py = (centre + xx * s + yy * c + dy).roundToInt()
+                    val px = (centre + (xx * c - yy * s) * scale + dx).roundToInt()
+                    val py = (centre + (xx * s + yy * c) * scale + dy).roundToInt()
                     if (px !in 0 until side || py !in 0 until side) continue
                     val a = reference[y * side + x].toDouble(); val b = photo[py * side + px].toDouble()
                     n++; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b
@@ -60,6 +60,16 @@ internal object CoinMatcher {
         return best
     }
 
+    // Both directions reduce the effect of fitting one crop to another.
+    fun bidirectionalScore(reference: IntArray, photo: IntArray): Double =
+        (alignedCorrelation(reference, photo) + alignedCorrelation(photo, reference)) / 2.0
+
+    fun rank(referenceImages: List<Pair<String, IntArray>>, photo: IntArray): List<Suggestion> =
+        referenceImages.map { (id, reference) -> Suggestion(id, bidirectionalScore(reference, photo)) }
+            .filter { it.similarity > 0.0 }
+            .groupBy { it.coinId }.map { (_, values) -> values.maxBy { it.similarity } }
+            .sortedByDescending { it.similarity }
+
     private fun sample(bitmap: Bitmap, bounds: Rect): IntArray? {
         val rect = Rect(bounds)
         if (!rect.intersect(0, 0, bitmap.width, bitmap.height) || rect.width() < 16 || rect.height() < 16) return null
@@ -68,25 +78,28 @@ internal object CoinMatcher {
         for (y in 0 until side) for (x in 0 until side) {
             val px = rect.left + ((x + .5f) * rect.width() / side).toInt().coerceAtMost(rect.width() - 1)
             val py = rect.top + ((y + .5f) * rect.height() / side).toInt().coerceAtMost(rect.height() - 1)
-            val color = bitmap.getPixel(px, py)
-            pixels[y * side + x] = (android.graphics.Color.red(color) * 30 + android.graphics.Color.green(color) * 59 + android.graphics.Color.blue(color) * 11) / 100
+            val stepX = (rect.width() / (side * 6)).coerceAtLeast(1)
+            val stepY = (rect.height() / (side * 6)).coerceAtLeast(1)
+            var sum = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                val color = bitmap.getPixel((px + dx * stepX).coerceIn(rect.left, rect.right - 1), (py + dy * stepY).coerceIn(rect.top, rect.bottom - 1))
+                sum += (android.graphics.Color.red(color) * 30 + android.graphics.Color.green(color) * 59 + android.graphics.Color.blue(color) * 11) / 100
+            }
+            pixels[y * side + x] = sum / 9
         }
         return pixels
     }
 
-    fun loadLearned(context: Context): List<Pair<String, IntArray>> = CoinReferences.files(context).mapNotNull { file ->
+    fun loadLearned(context: Context): List<Pair<String, IntArray>> = CoinReferences.files(context)
+        .sortedByDescending { it.lastModified() }.groupBy { CoinReferences.coinId(it) }.values.flatMap { it.take(5) }.mapNotNull { file ->
         val image = BitmapFactory.decodeFile(file.absolutePath) ?: return@mapNotNull null
         try { sample(image, Rect(0, 0, image.width, image.height))?.let { CoinReferences.coinId(file) to it } }
         finally { image.recycle() }
     }
 
-    fun matchLearned(photo: Bitmap, rect: Rect, templates: List<Pair<String, IntArray>>): Suggestion? {
-        val crop = sample(photo, rect) ?: return null
-        val scores = templates.map { (id, template) -> Suggestion(id, alignedCorrelation(template, crop)) }
-            .groupBy { it.coinId }.map { (_, values) -> values.maxBy { it.similarity } }.sortedByDescending { it.similarity }
-        val best = scores.firstOrNull() ?: return null
-        val second = scores.getOrNull(1)?.similarity ?: -1.0
-        return if (best.similarity >= .62 && best.similarity - second >= .02) best else null
+    fun rankLearned(photo: Bitmap, rect: Rect, templates: List<Pair<String, IntArray>>): List<Suggestion> {
+        val crop = sample(photo, rect) ?: return emptyList()
+        return rank(templates, crop).take(3)
     }
 
     fun suggest(context: Context, photo: Bitmap, boxes: List<Rect>, learnedOnly: Boolean = false): Map<Int, Suggestion> {
@@ -114,7 +127,7 @@ internal object CoinMatcher {
             return boxes.mapIndexedNotNull { index, rect ->
                 val crop = sample(photo, rect) ?: return@mapIndexedNotNull null
                 val scores = templates.map { (id, template) ->
-                    Suggestion(id, alignedCorrelation(template, crop))
+                    Suggestion(id, bidirectionalScore(template, crop))
                 }.groupBy { it.coinId }.map { (_, matches) -> matches.maxBy { it.similarity } }.sortedByDescending { it.similarity }
                 val best = scores.firstOrNull() ?: return@mapIndexedNotNull null
                 val next = scores.getOrNull(1)?.similarity ?: 0.0

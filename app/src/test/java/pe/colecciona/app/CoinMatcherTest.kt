@@ -21,6 +21,15 @@ class CoinMatcherTest {
         assertTrue(CoinMatcher.alignedCorrelation(original, turned) > .99)
         assertTrue(CoinMatcher.alignedCorrelation(original, shifted) > .99)
     }
+    @Test fun bidirectionalComparisonIsSymmetricAndRanksDistinctCoins() {
+        val first = IntArray(256) { (it * 71 + it * it * 13) % 251 }
+        val second = IntArray(256) { (it * 37 + it * it * 7 + 19) % 253 }
+        val turned = CoinMatcher.rotate90(first)
+        assertEquals(CoinMatcher.bidirectionalScore(first, turned), CoinMatcher.bidirectionalScore(turned, first), .00001)
+        assertTrue(CoinMatcher.bidirectionalScore(first, turned) > .99)
+        assertEquals("first", CoinMatcher.rank(listOf("second" to second, "first" to first), turned).first().coinId)
+        assertTrue(CoinMatcher.rank(listOf("first" to first), IntArray(256) { 50 }).isEmpty())
+    }
     @Test fun fourRotationsRestoreImage() {
         val sample = IntArray(256) { it }
         var rotated = sample
