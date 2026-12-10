@@ -12,7 +12,7 @@ Un álbum digital para descubrir, organizar y conservar la memoria numismática 
 ![Interfaz](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 ![Datos](https://img.shields.io/badge/Colecci%C3%B3n-local%20%2F%20offline-24543C?style=for-the-badge)
 
-[Funcionalidades](#-lo-que-puedes-hacer) · [Catálogo](#-catálogo-numismático) · [Escáner](#-escáner-experimental) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-y-desarrollo) · [Hoja de ruta](#-hoja-de-ruta)
+[Funcionalidades](#funcionalidades) · [Catálogo](#catalogo) · [Escáner](#escaner) · [Arquitectura](#arquitectura) · [Instalación](#instalacion) · [Hoja de ruta](#hoja-de-ruta)
 </div>
 
 ---
@@ -23,6 +23,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 
 > **Estado actual:** aplicación en desarrollo. El catálogo no cubre todas las emisiones del Perú y el escáner todavía es experimental. Las funciones y fuentes se presentan según lo que está implementado en esta rama.
 
+<a id="funcionalidades"></a>
 ## ✦ Lo que puedes hacer
 
 | Área | Funcionalidad | Estado |
@@ -35,6 +36,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
 | **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
 
+<a id="catalogo"></a>
 ## ◉ Catálogo numismático
 
 El catálogo actual contiene **75 fichas** organizadas en ocho grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
@@ -55,6 +57,7 @@ Las especificaciones técnicas se guardan por moneda en [`coin_specs.json`](app/
 
 Consulta el detalle de las series en [`docs/CATALOGO_SERIES.md`](docs/CATALOGO_SERIES.md) y la procedencia de los datos e imágenes en [`docs/FUENTES_CATALOGO.md`](docs/FUENTES_CATALOGO.md).
 
+<a id="escaner"></a>
 ## ◎ Escáner experimental
 
 El escáner busca facilitar el registro, pero **cada incorporación requiere confirmación del usuario**. Las sugerencias pueden ser incorrectas y no verifican la autenticidad de una pieza.
@@ -89,6 +92,7 @@ Las copias periódicas pueden guardarse en una carpeta elegida por el usuario, l
 
 El respaldo automático del sistema está desactivado (`allowBackup=false`). Antes de desinstalar o cambiar de teléfono, guarda una copia y verifica que el archivo esté accesible.
 
+<a id="arquitectura"></a>
 ## ⌘ Arquitectura
 
 La aplicación se desarrolla en un módulo Android (`:app`), con almacenamiento local como base de la experiencia y componentes separados para catálogo, colección, cámara, comparación y respaldo.
@@ -131,6 +135,7 @@ experiments/                         # Herramientas locales de evaluación
 eval/                                # Estructura para fotografías de prueba
 ```
 
+<a id="instalacion"></a>
 ## ⚙ Instalación y desarrollo
 
 ### Requisitos
@@ -149,13 +154,18 @@ cd colecciona.pe
 
 El APK de depuración se genera en `app/build/outputs/apk/debug/`. Una versión debug está destinada a pruebas; una versión release requiere revisar la firma, R8, los recursos y las licencias antes de distribuirla.
 
+### Firma de una versión release
+
+El `versionCode` se puede proporcionar con `-PversionCode=NUMERO`. La firma release usa las variables de entorno `COLECCIONA_KEYSTORE` (ruta al almacén), `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`. No incluyas el almacén ni contraseñas en el repositorio. La compilación y el comportamiento de release con R8 requieren verificación antes de publicar.
+
 ### Pruebas y evaluación
 
 ```bash
 # Pruebas unitarias
 ./gradlew testDebugUnitTest
 
-# Línea base experimental de imágenes; requiere Pillow
+# Línea base experimental de imágenes
+python -m pip install -r experiments/requirements.txt
 python experiments/evaluate_matcher.py
 ```
 
@@ -163,6 +173,7 @@ La evaluación Python utiliza fotos aportadas localmente en `eval/<id_moneda>/` 
 
 Para medir el analizador en una compilación debug, consulta las instrucciones de `CoinScanMetrics` y Android Studio Profiler en la [auditoría del escáner](docs/AUDITORIA_ESCANER.md). Las mediciones en dispositivos reales siguen pendientes.
 
+<a id="hoja-de-ruta"></a>
 ## ◇ Hoja de ruta
 
 ```mermaid
