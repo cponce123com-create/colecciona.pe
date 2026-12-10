@@ -1,8 +1,5 @@
-name: Android
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+name: Android APK de prueba
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +18,4 @@ jobs:
         with:
           name: Colecciona-pe-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

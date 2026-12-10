@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Colecciona.pe</string>
+    <string name="album_intro">Explora tu álbum peruano</string>
+    <string name="album_search">Buscar moneda, región o año</string>
+    <string name="album_all_series">Todas las series</string>
+    <string name="album_empty">No encontramos monedas con esos filtros</string>
+    <string name="album_show_all">Ver todas las monedas</string>
+    <string name="coin_obverse">Anverso</string>
+</resources>

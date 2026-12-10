@@ -2,7 +2,7 @@
 
 ## Estado de partida
 
-La primera entrega crea una aplicación Android con Kotlin, Compose y Room. Incluye un catálogo local de los 26 diseños de Riqueza y Orgullo del Perú, progreso, búsqueda, filtros, cantidades, navegación rediseñada y exportación CSV. Los datos proceden del folleto del BCRP referenciado en el README. La serie de 26 no constituye un catálogo nacional completo. No se han copiado código, fotografías ni modelos de los proyectos consultados.
+La primera entrega crea una aplicación Android con Kotlin, Compose y Room. El catálogo local ha crecido a 75 fichas en ocho series, incluidos los 26 diseños de Riqueza y Orgullo del Perú, progreso, búsqueda, filtros, cantidades, navegación rediseñada y exportación CSV. Los datos proceden del folleto del BCRP referenciado en el README. La serie de 26 no constituye un catálogo nacional completo. No se han copiado código, fotografías ni modelos de los proyectos consultados.
 
 ## Referencias revisadas
 
@@ -40,7 +40,7 @@ Revisar por separado licencias de código, modelos, conjuntos de datos, imágene
 
 ## Avance: detección local experimental
 
-La cámara o galería envía la imagen al detector genérico de ML Kit en el dispositivo. Marca hasta cinco objetos; no garantiza que sean monedas, puede omitirlos o incluir otros objetos y no identifica diseños. El usuario selecciona y confirma las piezas manualmente. Se requiere una evaluación con fotos reales, un detector especializado y un clasificador entrenado para monedas peruanas antes de anunciar identificación automática. Las fuentes oficiales se mantienen enlazadas; la recopilación de imágenes sigue pendiente de obtener archivos verificables y atribución individual.
+La cámara o galería envía la imagen al detector genérico de ML Kit en el dispositivo. Marca hasta cinco objetos; no garantiza que sean monedas, puede omitirlos o incluir otros objetos y ofrece sugerencias experimentales de diseño. El usuario debe confirmar las piezas. Se requiere una evaluación con fotos reales, un detector especializado y un clasificador entrenado para monedas peruanas antes de anunciar identificación automática. Las fuentes oficiales se mantienen enlazadas; la recopilación de imágenes sigue pendiente de obtener archivos verificables y atribución individual.
 
 ## Avance de corrección
 
@@ -54,7 +54,7 @@ El perfil permite activar copias periódicas a una carpeta seleccionada mediante
 
 ## Fotos confirmadas y cámara en vivo
 
-Las fotos confirmadas se guardan en el almacenamiento privado del dispositivo por identificador de moneda. Se conserva el recorte del objeto asignado, o la fotografía completa si el usuario confirma que contiene una sola moneda. Estas referencias se usan para sugerencias posteriores y pueden aparecer en el catálogo. La cámara en vivo compara la región central con las fotos confirmadas y solicita coincidencia estable en tres análisis antes de pedir confirmación. Es un comparador experimental, no un modelo entrenado ni un reconocimiento de autenticidad; necesita pruebas con monedas reales y distintas luces. Las cantidades y las fotos de entrenamiento anteriores a esta versión no se pueden reconstruir si solo se guardó la cantidad. Las copias JSON existentes incluyen cantidades, no fotografías de referencia.
+Las fotos confirmadas se guardan en el almacenamiento privado del dispositivo por identificador de moneda. Se conserva el recorte del objeto asignado, o la fotografía completa si el usuario confirma que contiene una sola moneda. Estas referencias se usan para sugerencias posteriores y pueden aparecer en el catálogo. La cámara en vivo compara la región central con las fotos confirmadas y permite revisar las candidatas aun sin tres análisis estables. Es un comparador experimental, no un modelo entrenado ni un reconocimiento de autenticidad; necesita pruebas con monedas reales y distintas luces. Las cantidades y las fotos de entrenamiento anteriores a esta versión no se pueden reconstruir si solo se guardó la cantidad. Las copias JSON existentes incluyen cantidades, no fotografías de referencia.
 
 ## Cámara: encuadre y referencias
 
@@ -66,4 +66,4 @@ El reconocimiento en vivo compara cada referencia en ambos sentidos con varios g
 
 ## Cámara: similitud y controles
 
-El escáner muestra la correlación visual como porcentaje orientativo, no calibrado como probabilidad ni como prueba de que haya una moneda. No captura automáticamente; el usuario decide cuándo revisar candidatas y debe confirmar antes de registrar. La cámara ofrece zoom 1×/2× si el dispositivo lo permite y enfoque al centro bajo petición. El zoom digital no sustituye la capacidad de enfoque cercano de cada cámara. Se requieren pruebas en dispositivos reales.
+El escáner muestra sugerencias sin porcentajes de confianza calibrados. No captura automáticamente; el usuario decide cuándo revisar candidatas y debe confirmar antes de registrar. La cámara ofrece zoom 1×/2× si el dispositivo lo permite y enfoque al centro bajo petición. El zoom digital no sustituye la capacidad de enfoque cercano de cada cámara. Se requieren pruebas en dispositivos reales.

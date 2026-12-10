@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -61,26 +63,44 @@ private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     return if (matrix.isIdentity) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also { if (it !== decoded) decoded.recycle() }
 }
 
+internal class ScanState : ViewModel() {
+    var live by mutableStateOf(false)
+    var captureMode by mutableStateOf(false)
+    var guidedPhoto by mutableStateOf(false)
+    var bitmap by mutableStateOf<Bitmap?>(null)
+    var query by mutableStateOf("")
+    var pending by mutableStateOf(listOf<String>())
+    var assigned by mutableStateOf<Map<Int, String>>(emptyMap())
+    var selectedObject by mutableStateOf<Int?>(null)
+    var suggestions by mutableStateOf<Map<Int, CoinMatcher.Suggestion>>(emptyMap())
+    var saved by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var referenceMessage by mutableStateOf<String?>(null)
+    var singleCoinPhoto by mutableStateOf(false)
+    var rectangles by mutableStateOf<List<Rect>>(emptyList())
+}
+
 @Composable
 fun ScanScreen(dao: CollectionDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var live by remember { mutableStateOf(false) }
-    var captureMode by remember { mutableStateOf(false) }
-    var guidedPhoto by remember { mutableStateOf(false) }
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var query by remember { mutableStateOf("") }
-    var pending by remember { mutableStateOf(listOf<String>()) }
-    var assigned by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var selectedObject by remember { mutableStateOf<Int?>(null) }
-    var suggestions by remember { mutableStateOf<Map<Int, CoinMatcher.Suggestion>>(emptyMap()) }
+    val state: ScanState = viewModel()
+    var live by state::live
+    var captureMode by state::captureMode
+    var guidedPhoto by state::guidedPhoto
+    var bitmap by state::bitmap
+    var query by state::query
+    var pending by state::pending
+    var assigned by state::assigned
+    var selectedObject by state::selectedObject
+    var suggestions by state::suggestions
+    var saved by state::saved
+    var error by state::error
+    var referenceMessage by state::referenceMessage
+    var singleCoinPhoto by state::singleCoinPhoto
+    var rectangles by state::rectangles
     var matching by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var referenceMessage by remember { mutableStateOf<String?>(null) }
-    var singleCoinPhoto by remember { mutableStateOf(false) }
-    var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
     if (live) {
         LiveCoinScanner(dao, captureMode, onClose = { live = false }, onCapture = { photo ->
@@ -263,13 +283,17 @@ fun ScanScreen(dao: CollectionDao) {
 object BackupFormat {
     fun encode(counts: List<CollectionCount>): String {
         val values = JSONObject()
+        require(counts.map { it.coinId }.toSet().size == counts.size) { "IDs duplicados" }
+        val known = Catalog.coins.map { it.id }.toSet()
+        require(counts.all { it.coinId in known && it.quantity in 0..1_000_000 }) { "Datos de colección inválidos" }
         counts.filter { it.quantity > 0 }.forEach { values.put(it.coinId, it.quantity) }
-        return JSONObject().put("format", "colecciona-collection").put("version", 1).put("counts", values).toString(2)
+        return JSONObject().put("format", "colecciona-collection").put("version", 2).put("counts", values).toString(2)
     }
     fun decode(text: String): List<CollectionCount> {
         require(text.length <= 1_000_000) { "Archivo demasiado grande" }
         val obj = JSONObject(text)
-        require(obj.getString("format") == "colecciona-collection" && obj.getInt("version") == 1) { "Formato incompatible" }
+        require(obj.getString("format") == "colecciona-collection" && obj.getInt("version") in 1..2) { "Formato incompatible" }
+        require(!obj.has("photos")) { "Las copias con fotos aún no son compatibles" }
         val values = obj.getJSONObject("counts")
         val known = Catalog.coins.map { it.id }.toSet()
         val ids = values.keys().asSequence().toList()
@@ -287,6 +311,9 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingRestore by remember { mutableStateOf<List<CollectionCount>?>(null) }
+    var pendingZip by remember { mutableStateOf<PhotoBackup.Prepared?>(null) }
+    var restoringZip by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { pendingZip?.directory?.deleteRecursively() } }
     var message by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -295,6 +322,29 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
                 withContext(Dispatchers.IO) { (context.contentResolver.openOutputStream(uri) ?: error("archivo")).bufferedWriter().use { it.write(data) } }
                 message = "Copia guardada. Si elegiste una nube, confirma que se haya terminado de subir."
             } catch (_: Exception) { message = "No se pudo guardar la copia." }
+        }
+    }
+    val savePhotos = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val count = withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri) ?: error("archivo")
+                    PhotoBackup.export(context, records, stream)
+                }
+                message = "Copia ZIP guardada con $count fotos."
+            } catch (_: Exception) { message = "No se pudo guardar el ZIP. Comprueba el tamaño de las fotos y el espacio disponible." }
+        }
+    }
+    val restorePhotos = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri) ?: error("archivo")
+                    PhotoBackup.prepare(context, input)
+                }
+                pendingZip?.directory?.deleteRecursively()
+                pendingZip = prepared
+            } catch (_: Exception) { message = "El ZIP no es válido o contiene fotos incompatibles. No se cambió tu colección." }
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -306,10 +356,24 @@ fun BackupControls(dao: CollectionDao, records: List<CollectionCount>) {
         }
     }
     Text("Copia de seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    Text("Guarda o recupera un archivo de colección. Puedes elegir almacenamiento del teléfono o un proveedor de nube disponible. La sincronización automática todavía no está activa.")
+    Text("Guarda o recupera un archivo de colección. Puedes elegir almacenamiento del teléfono o un proveedor de nube disponible. La copia incluye cantidades, no fotos. La sincronización automática todavía no está activa.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { save.launch("colecciona-respaldo.json") }) { Text("Guardar copia") }
         OutlinedButton(onClick = { restore.launch(arrayOf("application/json", "text/*")) }) { Text("Restaurar") }
+    }
+    OutlinedButton(onClick = { savePhotos.launch("colecciona-con-fotos.zip") }) { Text("Exportar copia con fotos") }
+    OutlinedButton(onClick = { restorePhotos.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Restaurar copia con fotos") }
+    Text("Al restaurar el ZIP, se reemplazan las cantidades y se añaden las fotos sin borrar las existentes.", style = MaterialTheme.typography.bodySmall)
+    pendingZip?.let { copy ->
+        AlertDialog(onDismissRequest = { if (!restoringZip) { copy.directory.deleteRecursively(); pendingZip = null } },
+            title = { Text("¿Restaurar copia con fotos?") },
+            text = { Text("Se reemplazarán las cantidades y se añadirán ${copy.files.size} fotos. Las fotos actuales se conservarán.") },
+            confirmButton = { TextButton(enabled = !restoringZip, onClick = { restoringZip = true; scope.launch {
+                try { PhotoBackup.restore(context, dao, copy); message = "Colección y fotos restauradas." }
+                catch (_: Exception) { message = "No se pudo restaurar la copia." }
+                finally { pendingZip = null; restoringZip = false }
+            } }) { Text("Restaurar") } },
+            dismissButton = { TextButton(enabled = !restoringZip, onClick = { copy.directory.deleteRecursively(); pendingZip = null }) { Text("Cancelar") } })
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     pendingRestore?.let { copy ->

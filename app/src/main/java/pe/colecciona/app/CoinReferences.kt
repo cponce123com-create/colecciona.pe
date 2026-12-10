@@ -27,7 +27,23 @@ internal object CoinReferences {
     }
     fun files(context: Context): List<File> = index(context).values.flatten()
     fun coinId(file: File) = file.name.substringBefore('_')
-    fun first(context: Context, coinId: String): File? = index(context)[coinId]?.firstOrNull()
+    fun first(context: Context, coinId: String): File? {
+        val files = index(context)[coinId].orEmpty()
+        val name = context.getSharedPreferences("reference-photos", Context.MODE_PRIVATE).getString(coinId, null)
+        return files.firstOrNull { it.name == name } ?: files.maxByOrNull { it.lastModified() }
+    }
+    fun setPrimary(context: Context, file: File): Boolean {
+        if (files(context).none { it == file }) return false
+        context.getSharedPreferences("reference-photos", Context.MODE_PRIVATE).edit().putString(coinId(file), file.name).apply()
+        invalidate()
+        return true
+    }
+    fun delete(context: Context, file: File): Boolean {
+        if (files(context).none { it == file }) return false
+        val deleted = file.delete()
+        if (deleted) invalidate()
+        return deleted
+    }
     @Synchronized fun invalidate() { indice = null; cambios.value += 1 }
     fun save(context: Context, coinId: String, bitmap: Bitmap, bounds: Rect): Boolean {
         if (Catalog.coins.none { it.id == coinId }) return false
