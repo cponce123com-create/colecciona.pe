@@ -1,0 +1,26 @@
+name: Fuentes BCRP temporal
+on:
+  push:
+    branches: [fuentes-bcrp-temporal]
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar documentos oficiales
+        run: |
+          mkdir -p fuentes
+          urls=(
+            "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-01-periodo-formativo-afiche.pdf"
+            "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/cpp/cpp-04-cultura-nasca-afiche.pdf"
+            "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/bicentenario-2021/bicentenario-9-jmv.pdf"
+            "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-180/moneda-180.pdf"
+          )
+          for url in "${urls[@]}"; do
+            out="fuentes/${url##*/}"
+            curl -L --retry 2 --max-time 45 -f "$url" -o "$out" || true
+            file "$out" >> fuentes/resultados.txt || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: documentos-bcrp
+          path: fuentes/
