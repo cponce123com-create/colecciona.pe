@@ -18,3 +18,7 @@ La galería usa ML Kit Object Detection 17.0.2 en modo imagen única y múltiple
 En una versión debug, observar `adb logcat -s CoinScanMetrics:D`: cada 30 análisis muestra tiempo medio del pipeline, fps de análisis y heap Java aproximado; no registra imágenes, ubicaciones, nombres ni IDs. Incluye preprocesamiento y comparación, no solo inferencia. Medir en un teléfono de gama media: luz buena y baja, moneda frontal/inclinada, fondo ruidoso, cinco monedas separadas y solapadas; registrar modelo, Android, resolución, tiempo promedio y p95 (profiler), fps, memoria nativa y Java, temperatura y duración. Usar Android Studio CPU/Memory Profiler para p95, memoria nativa, GC y pausas de UI. Ejecutar 5 minutos y repetir con modo avión, rotaciones, permisos denegados y entrada/salida de cámara.
 
 No se dispone de un dispositivo conectado ni de mediciones comparables antes/después. Por tanto no se atribuyen mejoras cuantitativas, ni se garantiza precisión, ausencia de ANR o compatibilidad con todos los equipos. La prueba automatizada se ejecuta con `./gradlew testDebugUnitTest`.
+
+## Optimización posterior
+
+Se precalculan los desplazamientos radiales por radio en lugar de recalcularlos en cada centro, manteniendo la búsqueda y los umbrales. Además, si Android devuelve el mismo bitmap para un recorte completo, se hace una copia antes de que el analizador libere el original. Falta medir tiempo y memoria en dispositivos reales; no se afirma una mejora cuantitativa.
