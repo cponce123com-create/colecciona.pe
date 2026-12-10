@@ -71,6 +71,7 @@ fun ScanScreen(dao: CollectionDao) {
     val context = LocalContext.current
     var live by remember { mutableStateOf(false) }
     var captureMode by remember { mutableStateOf(false) }
+    var guidedPhoto by remember { mutableStateOf(false) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(listOf<String>()) }
@@ -88,7 +89,7 @@ fun ScanScreen(dao: CollectionDao) {
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     if (live) {
         LiveCoinScanner(dao, captureMode, onClose = { live = false }, onCapture = { photo ->
-            bitmap = photo; pending = emptyList(); assigned = emptyMap(); selectedObject = null
+            bitmap = photo; guidedPhoto = true; pending = emptyList(); assigned = emptyMap(); selectedObject = null
             query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = true; live = false
         })
         return
@@ -121,7 +122,7 @@ fun ScanScreen(dao: CollectionDao) {
             try {
                 val image = withContext(Dispatchers.IO) { readPhoto(context, uri) }
                 if (image == null) error = "No se pudo abrir la imagen." else {
-                    bitmap = image; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = false
+                    bitmap = image; guidedPhoto = false; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = false
                 }
             } catch (_: Exception) { error = "No se pudo abrir la imagen." }
             finally {
@@ -217,7 +218,10 @@ fun ScanScreen(dao: CollectionDao) {
                     try {
                         val n = withContext(Dispatchers.IO) {
                             var number = 0
-                            confirmed.forEach { (index, id) -> if (index in rectangles.indices && runCatching { CoinReferences.save(context, id, image, rectangles[index]) }.getOrDefault(false)) number++ }
+                            confirmed.forEach { (index, id) ->
+                                val bounds = if (guidedPhoto && confirmed.size == 1) Rect(0, 0, image.width, image.height) else rectangles.getOrNull(index)
+                                if (bounds != null && runCatching { CoinReferences.save(context, id, image, bounds) }.getOrDefault(false)) number++
+                            }
                             if (manualSingle != null && runCatching { CoinReferences.save(context, manualSingle, image, Rect(0, 0, image.width, image.height)) }.getOrDefault(false)) number++
                             number
                         }
@@ -237,7 +241,10 @@ fun ScanScreen(dao: CollectionDao) {
                         val photo = image
                         val savedReferences = withContext(Dispatchers.IO) {
                             var number = 0
-                            confirmed.forEach { (index, id) -> if (index in rectangles.indices && runCatching { CoinReferences.save(context, id, photo, rectangles[index]) }.getOrDefault(false)) number++ }
+                            confirmed.forEach { (index, id) ->
+                                val bounds = if (guidedPhoto && confirmed.size == 1) Rect(0, 0, photo.width, photo.height) else rectangles.getOrNull(index)
+                                if (bounds != null && runCatching { CoinReferences.save(context, id, photo, bounds) }.getOrDefault(false)) number++
+                            }
                             if (manualSingle != null && runCatching { CoinReferences.save(context, manualSingle, photo, Rect(0, 0, photo.width, photo.height)) }.getOrDefault(false)) number++
                             number
                         }
