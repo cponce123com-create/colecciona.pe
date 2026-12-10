@@ -110,15 +110,20 @@ fun ScanScreen(dao: CollectionDao) {
         return
     }
     val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()) }
-    DisposableEffect(detector) { onDispose { detector.close() } }
+    val detectorActive = remember(detector) { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(detector) { onDispose { detectorActive.set(false); detector.close() } }
     LaunchedEffect(bitmap) {
         rectangles = emptyList()
         val photo = bitmap
         if (photo != null) {
             detecting = true
             detector.process(InputImage.fromBitmap(photo, 0))
-                .addOnSuccessListener { objects -> if (bitmap === photo) { rectangles = objects.map { Rect(it.boundingBox) }; detecting = false } }
-                .addOnFailureListener { if (bitmap === photo) { error = "No se pudo analizar la foto. Puedes registrar las monedas manualmente."; detecting = false } }
+                .addOnSuccessListener { objects -> if (detectorActive.get() && bitmap === photo) {
+                    val boxes = objects.map { it.boundingBox }.map { DetectionGeometry.Box(it.left, it.top, it.right, it.bottom) }
+                    rectangles = DetectionGeometry.filter(boxes, photo.width, photo.height).map { Rect(it.left, it.top, it.right, it.bottom) }
+                    detecting = false
+                } }
+                .addOnFailureListener { if (detectorActive.get() && bitmap === photo) { error = "No se pudo analizar la foto. Puedes registrar las monedas manualmente."; detecting = false } }
         } else detecting = false
     }
     LaunchedEffect(bitmap, rectangles) {
@@ -168,9 +173,10 @@ fun ScanScreen(dao: CollectionDao) {
                         val y = (size.height - image.height * scale) / 2f
                         drawImage(image.asImageBitmap(), dstOffset = androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((image.width * scale).toInt(), (image.height * scale).toInt()))
                         rectangles.forEachIndexed { index, rect ->
-                            val left = x + rect.left * scale
-                            val top = y + rect.top * scale
-                            drawRect(Color(0xFFFFD66F), topLeft = Offset(left, top), size = Size(rect.width() * scale, rect.height() * scale), style = Stroke(width = 3.dp.toPx()))
+                            val mapped = DetectionGeometry.fit(DetectionGeometry.Box(rect.left, rect.top, rect.right, rect.bottom), image.width, image.height, size.width, size.height)
+                            val left = mapped.left
+                            val top = mapped.top
+                            drawRect(Color(0xFFFFD66F), topLeft = Offset(left, top), size = Size(mapped.width, mapped.height), style = Stroke(width = 3.dp.toPx()))
                             val paint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 18.dp.toPx(); isFakeBoldText = true; isAntiAlias = true }
                             drawCircle(Color(0xFFFFD66F), radius = 13.dp.toPx(), center = Offset(left + 13.dp.toPx(), top + 13.dp.toPx()))
                             drawContext.canvas.nativeCanvas.drawText("${index + 1}", left + 8.dp.toPx(), top + 19.dp.toPx(), paint)

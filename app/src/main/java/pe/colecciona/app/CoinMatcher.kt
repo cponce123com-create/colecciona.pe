@@ -31,31 +31,46 @@ internal object CoinMatcher {
         return IntArray(input.size) { i -> input[(side - 1 - i % side) * side + i / side] }
     }
 
-    // Compara el centro de la moneda con varios ángulos y desplazamientos.
-    // Es una heurística sin calibrar; no mide identidad ni autenticidad.
-    fun alignedCorrelation(reference: IntArray, photo: IntArray): Double {
-        require(reference.size == side * side && photo.size == side * side)
-        var best = -1.0
+    private data class Alignment(val referenceIndices: IntArray, val photoIndices: IntArray)
+    // The geometry is independent of the image. Build it once for all frames and references.
+    private val alignments: List<Alignment> by lazy {
+        val result = mutableListOf<Alignment>()
         val centre = (side - 1) / 2.0
         for (step in 0 until 12) {
             val angle = step * Math.PI / 6.0
             val c = cos(angle); val s = sin(angle)
             for (scale in doubleArrayOf(.85, 1.0, 1.15)) for (dy in -1..1) for (dx in -1..1) {
-                var n = 0; var sx = 0.0; var sy = 0.0; var sxx = 0.0; var syy = 0.0; var sxy = 0.0
+                val refs = mutableListOf<Int>()
+                val photos = mutableListOf<Int>()
                 for (y in 1 until side - 1) for (x in 1 until side - 1) {
                     val xx = x - centre; val yy = y - centre
                     if (xx * xx + yy * yy > 36.0) continue
                     val px = (centre + (xx * c - yy * s) * scale + dx).roundToInt()
                     val py = (centre + (xx * s + yy * c) * scale + dy).roundToInt()
                     if (px !in 0 until side || py !in 0 until side) continue
-                    val a = reference[y * side + x].toDouble(); val b = photo[py * side + px].toDouble()
-                    n++; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b
+                    refs.add(y * side + x); photos.add(py * side + px)
                 }
-                if (n > 2) {
-                    val denom = sqrt((sxx - sx * sx / n).coerceAtLeast(0.0) * (syy - sy * sy / n).coerceAtLeast(0.0))
-                    if (denom > 0.0) best = maxOf(best, (sxy - sx * sy / n) / denom)
-                }
+                result.add(Alignment(refs.toIntArray(), photos.toIntArray()))
             }
+        }
+        result
+    }
+
+    // Experimental correlation; this is not a calibrated identity probability.
+    fun alignedCorrelation(reference: IntArray, photo: IntArray): Double {
+        require(reference.size == side * side && photo.size == side * side)
+        var best = -1.0
+        for (alignment in alignments) {
+            val n = alignment.referenceIndices.size
+            if (n <= 2) continue
+            var sx = 0.0; var sy = 0.0; var sxx = 0.0; var syy = 0.0; var sxy = 0.0
+            for (i in 0 until n) {
+                val a = reference[alignment.referenceIndices[i]].toDouble()
+                val b = photo[alignment.photoIndices[i]].toDouble()
+                sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b
+            }
+            val denom = sqrt((sxx - sx * sx / n).coerceAtLeast(0.0) * (syy - sy * sy / n).coerceAtLeast(0.0))
+            if (denom > 0.0) best = maxOf(best, (sxy - sx * sy / n) / denom)
         }
         return best
     }

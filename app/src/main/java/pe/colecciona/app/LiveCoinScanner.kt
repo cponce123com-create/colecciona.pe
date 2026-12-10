@@ -81,12 +81,16 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     var lastTime = 0L
                     var templates: List<Pair<String, IntArray>> = emptyList()
                     var failures = 0
+                    var sampleCount = 0
+                    var sampleNanos = 0L
+                    var sampleStart = android.os.SystemClock.elapsedRealtimeNanos()
                     val evidence = LiveEvidence()
                     analysis!!.setAnalyzer(executor) { frame ->
                         try {
                             val now = android.os.SystemClock.elapsedRealtime()
                             if (!disposed.get() && !paused.get() && now - lastTime >= 400) {
                                 lastTime = now
+                                val startedAt = android.os.SystemClock.elapsedRealtimeNanos()
                                 val raw = frame.toBitmap()
                                 val angle = frame.imageInfo.rotationDegrees
                                 var cropped: Bitmap? = null
@@ -117,6 +121,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                             if (!disposed.get()) { referenceCount = count; referencesLoaded = true }
                                         }
                                     }
+                                    if (disposed.get()) return@setAnalyzer
                                     val coinBounds = if (!captureMode) CoinCircle.detect(photo) else null
                                     val candidates = if (coinBounds != null) CoinMatcher.rankLearned(photo, coinBounds, templates) else emptyList()
                                     val stable = if (!captureMode) evidence.observe(candidates) else false
@@ -126,7 +131,9 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                     val manual = !captureMode && reviewRequested.getAndSet(false)
                                     if (manual && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
                                         val b = coinBounds ?: rect
-                                        val crop = Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height())
+                                        val selected = Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height())
+                                        // createBitmap may return photo itself for a full-frame crop.
+                                        val crop = if (selected === photo) photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte") else selected
                                         ContextCompat.getMainExecutor(context).execute {
                                             if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
                                         }
@@ -134,6 +141,17 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay candidatos disponibles. Comprueba las referencias o registra la moneda manualmente." }
                                     }
                                     failures = 0
+                                    if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                                        val finishedAt = android.os.SystemClock.elapsedRealtimeNanos()
+                                        sampleCount++
+                                        sampleNanos += finishedAt - startedAt
+                                        if (sampleCount >= 30) {
+                                            val fps = sampleCount * 1_000_000_000.0 / (finishedAt - sampleStart).coerceAtLeast(1)
+                                            val memory = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024)
+                                            android.util.Log.d("CoinScanMetrics", "frames=$sampleCount avg_ms=${sampleNanos / sampleCount / 1_000_000} fps=%.2f java_heap_mb=$memory".format(java.util.Locale.US, fps))
+                                            sampleCount = 0; sampleNanos = 0; sampleStart = finishedAt
+                                        }
+                                    }
                                 } finally {
                                     if (upright != null && upright !== cropped && upright !== raw) upright.recycle()
                                     if (cropped != null && cropped !== raw) cropped.recycle()
