@@ -241,22 +241,49 @@
     "rec-01": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2013,
+      "circulation_date": "24 de julio de 2013"
     },
     "rec-02": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2013,
+      "circulation_date": "24 de julio de 2013"
     },
     "rec-03": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2013/circular-029-2013-bcrp.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2013,
+      "circulation_date": "24 de julio de 2013"
     },
     "fau-01": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/fauna-silvestre-amenazada-del-peru/oso-andino-de-anteojos-caracteristicas.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2017
     },
     "fau-02": {
       "category": "conmemorativa",
@@ -276,17 +303,35 @@
     "fau-05": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/fauna-silvestre-amenazada-del-peru/pava-aliblanca-seguridad.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2018
     },
     "fau-06": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/fauna-silvestre-amenazada-del-peru/jaguar-caracteristicas.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2018
     },
     "fau-07": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Billetes-Monedas/Monedas-de-Coleccion/fauna-silvestre-amenazada-del-peru/suri-caracteristicas.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2018
     },
     "fau-08": {
       "category": "conmemorativa",
@@ -296,7 +341,14 @@
     "fau-09": {
       "category": "conmemorativa",
       "face_value": "S/ 1,00",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-015-2019-bcrp.pdf",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2019,
+      "circulation_date": "3 de julio de 2019"
     },
     "fau-10": {
       "category": "conmemorativa",
@@ -351,17 +403,35 @@
     "muj-01": {
       "category": "conmemorativa",
       "material": "Alpaca",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-186/moneda-186.pdf",
+      "face_value": "S/ 1,00",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2020
     },
     "muj-02": {
       "category": "conmemorativa",
       "material": "Alpaca",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-186/moneda-186.pdf",
+      "face_value": "S/ 1,00",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2020
     },
     "muj-03": {
       "category": "conmemorativa",
       "material": "Alpaca",
-      "source": "https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf"
+      "source": "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-186/moneda-186.pdf",
+      "face_value": "S/ 1,00",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 10000000,
+      "mint_year": 2020
     },
     "cer-01": {
       "category": "conmemorativa",
