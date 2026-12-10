@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.Normalizer
 
 private val Green = Color(0xFF1E4030)
 private val Gold = Color(0xFFDBC083)
@@ -156,11 +155,12 @@ fun Colecciona(dao: CollectionDao) {
             } else when (screen) {
                 Screen.HOME -> Home(owned, total, duplicates, onCatalog = { navigate(Screen.CATALOG) }, onCollection = { navigate(Screen.COLLECTION) }, onScan = { navigate(Screen.SCAN) }, counts = counts, openSeries = { id -> navigate(Screen.CATALOG); seriesId = id })
                 Screen.CATALOG, Screen.COLLECTION -> {
-                    val visible = Catalog.coins.filter { coin ->
-                        val text = normalize(query.trim())
-                        val matches = listOf(coin.name, coin.region, coin.year.toString(), coin.number.toString(), Catalog.seriesOf(coin).title).any { normalize(it).contains(text) }
-                        val qty = counts[coin.id] ?: 0
-                        (seriesId == "all" || Catalog.seriesOf(coin).id == seriesId) && matches && when (filter) { "Tengo" -> qty > 0; "Me faltan" -> qty == 0; "Repetidas" -> qty > 1; else -> true }
+                    val visible = remember(query, filter, seriesId, counts) {
+                        val text = SearchIndex.normalizar(query.trim())
+                        Catalog.coins.filter { coin ->
+                            val qty = counts[coin.id] ?: 0
+                            (seriesId == "all" || Catalog.seriesOf(coin).id == seriesId) && SearchIndex.coincide(coin, text) && when (filter) { "Tengo" -> qty > 0; "Me faltan" -> qty == 0; "Repetidas" -> qty > 1; else -> true }
+                        }
                     }
                     Album(visible, counts, owned, total, query, { query = it }, filter, { filter = it }, screen == Screen.COLLECTION, seriesId, { seriesId = it }, { selectedId = it.id })
                 }
@@ -174,7 +174,6 @@ fun Colecciona(dao: CollectionDao) {
     }
 }
 
-private fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
 
 @Composable
 private fun Home(owned: Int, total: Int, duplicates: Int, onCatalog: () -> Unit, onCollection: () -> Unit, onScan: () -> Unit, counts: Map<String, Int>, openSeries: (String) -> Unit) {
@@ -307,7 +306,12 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
                         Text(coin.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, minLines = 2, style = MaterialTheme.typography.bodyMedium)
                         Text(if (coin.year > 0) "${coin.region} · ${coin.year}" else "Año por verificar", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                         Text(if (qty > 0) "✓  Tienes $qty" else "Por conseguir", color = if (qty > 0) Green else Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                        if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && !coin.id.startsWith("fau-") && PairImages.get(coin) == null) Text(if (CoinReferences.first(LocalContext.current, coin.id) != null) "Tu foto" else "Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        if (!coin.id.startsWith("rop-") && !coin.id.startsWith("muj-") && !coin.id.startsWith("fau-") && PairImages.get(coin) == null) {
+                            val context = LocalContext.current
+                            val revision by CoinReferences.revision.collectAsState()
+                            val hasPhoto by produceState(false, coin.id, revision) { value = withContext(Dispatchers.IO) { CoinReferences.first(context, coin.id) != null } }
+                            Text(if (hasPhoto) "Tu foto" else "Imagen pendiente", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
@@ -320,10 +324,25 @@ private fun Album(coins: List<Coin>, counts: Map<String, Int>, owned: Int, total
 @Composable
 private fun CoinPhoto(coin: Coin, size: Int, preferPersonal: Boolean = true) {
     val context = LocalContext.current
-    val personal = remember(coin.id) { CoinReferences.first(context, coin.id)?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } }
-    if (personal != null && preferPersonal) {
-        Image(bitmap = personal.asImageBitmap(), contentDescription = "Tu foto de ${coin.name}", contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(CircleShape))
+    val revision by CoinReferences.revision.collectAsState()
+    val personal by produceState<android.graphics.Bitmap?>(null, coin.id, revision, preferPersonal to size) {
+        value = if (preferPersonal) withContext(Dispatchers.IO) { ReferencePhotos.load(context, coin.id, if (size <= 88) 256 else 512) } else null
+    }
+    val personalImage = personal
+    if (personalImage != null && preferPersonal) {
+        Image(bitmap = personalImage.asImageBitmap(), contentDescription = "Tu foto de ${coin.name}", contentScale = ContentScale.Crop, modifier = Modifier.size(size.dp).clip(CircleShape))
         return
+    }
+    if (size <= 88) {
+        val miniature by produceState<Pair<Boolean, android.graphics.Bitmap?>>(false to null, coin.id) {
+            value = true to withContext(Dispatchers.IO) { runCatching { ThumbnailPhotos.load(context, coin.id) }.getOrNull() }
+        }
+        val (loaded, bitmap) = miniature
+        if (bitmap != null) {
+            Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Moneda ${coin.name}, imagen de referencia", contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp).clip(CircleShape))
+            return
+        }
+        if (!loaded) { Box(Modifier.size(size.dp)); return }
     }
     val pair = PairImages.get(coin)
     if (pair != null) {
@@ -373,7 +392,10 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
     val context = LocalContext.current
     var enlarged by remember { mutableStateOf(false) }
     var showPersonal by remember(coin.id) { mutableStateOf(true) }
-    val hasPersonal = remember(coin.id) { CoinReferences.first(context, coin.id) != null }
+    val revision by CoinReferences.revision.collectAsState()
+    val hasPersonal by produceState(false, coin.id, revision) {
+        value = withContext(Dispatchers.IO) { CoinReferences.first(context, coin.id) != null }
+    }
     val hasReference = PairImages.get(coin) != null || FaunaImages.box(coin) != null || coin.id.startsWith("rop-") || coin.id.startsWith("muj-")
     if (enlarged) AlertDialog(onDismissRequest = { enlarged = false }, title = { Text(coin.name) }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { CoinPhoto(coin, 240, showPersonal); Text(if (hasPersonal && showPersonal) "Tu foto guardada en este dispositivo" else if (coin.id.startsWith("fau-") || PairImages.get(coin) != null) "Imagen de referencia de ${PairImages.get(coin)?.credit ?: "Colecciones chéveres"}" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · resolución de origen limitada" else "Imagen pendiente", style = MaterialTheme.typography.bodySmall) } }, confirmButton = { TextButton(onClick = { enlarged = false }) { Text("Cerrar") } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -408,12 +430,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
     }
 }
 
-@Composable
-private fun ComingSoon(title: String, description: String, icon: ImageVector, action: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(icon, null, Modifier.size(80.dp), tint = Green); Spacer(Modifier.height(20.dp)); Text(title, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center); Spacer(Modifier.height(12.dp)); Text(description, textAlign = TextAlign.Center); Spacer(Modifier.height(20.dp)); Button(onClick = onClick) { Text(action) }
-    }
-}
+
 
 @Composable
 private fun Profile(owned: Int, total: Int, export: () -> Unit, dao: CollectionDao, records: List<CollectionCount>) {

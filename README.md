@@ -20,3 +20,16 @@ Los nombres, regiones y años del catálogo proceden del [BCRP, folleto instituc
 ## Fotografía y copia manual
 
 La pestaña Escanear abre la cámara o galería y marca hasta cinco objetos mediante detección experimental en el dispositivo y permite registrar monedas manualmente a partir de la fotografía. Los objetos detectados no son necesariamente monedas; todavía no identifica diseños ni registra cantidades automáticamente. Perfil permite guardar una copia JSON en un proveedor de archivos disponible, incluso nube, y restaurarla tras confirmar que reemplazará la colección. Esta operación no es sincronización automática y depende del proveedor seleccionado.
+
+
+## Antes de publicar
+
+El APK contiene imágenes de terceros cuya autorización de redistribución no ha sido verificada. Antes de una publicación pública, revisar individualmente su licencia o conseguir permiso escrito de los titulares. El hecho de que una moneda sea pública no concede automáticamente derechos sobre cada fotografía.
+
+- Láminas institucionales BCRP: `bcrp_lamina_original.jpg` y `bcrp_mujeres.jpg`.
+- Colecciones chéveres: `fauna_referencias.webp` y los recursos `pair_rop_*`, `pair_rec_*`, `pair_con_*` y `pair_cer_*`.
+- Medallas del Perú: recursos `pair_bic_*` y `pair_pla_*`.
+- `coin_con_03.png`: imagen institucional BCRP; verificar el origen y permiso de esa versión.
+- `coin_thumbnails.zip`: miniaturas derivadas de los recursos anteriores, con las mismas restricciones.
+
+Como alternativas, solicitar permiso por escrito o emplear fotografías propias aportadas por el usuario con autorización expresa. Las referencias y sus restricciones están documentadas en `docs/FUENTES_CATALOGO.md`.

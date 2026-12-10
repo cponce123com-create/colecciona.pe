@@ -9,12 +9,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
-/** Experimental visual comparison. It neither validates a coin nor guarantees a classification. */
+/** Comparación visual experimental: no valida una moneda ni garantiza su clasificación. */
 internal object CoinMatcher {
     private const val side = 16
     data class Suggestion(val coinId: String, val similarity: Double)
 
-    // Pearson correlation compensates for uniform changes of exposure and contrast.
+    // La correlación de Pearson compensa cambios uniformes de exposición y contraste.
     fun correlation(left: IntArray, right: IntArray): Double {
         require(left.size == right.size && left.isNotEmpty())
         val lm = left.average(); val rm = right.average()
@@ -31,8 +31,8 @@ internal object CoinMatcher {
         return IntArray(input.size) { i -> input[(side - 1 - i % side) * side + i / side] }
     }
 
-    // Compare the centre of the coin at several angles and small translations.
-    // This is an uncalibrated heuristic, not a measure of identity or authenticity.
+    // Compara el centro de la moneda con varios ángulos y desplazamientos.
+    // Es una heurística sin calibrar; no mide identidad ni autenticidad.
     fun alignedCorrelation(reference: IntArray, photo: IntArray): Double {
         require(reference.size == side * side && photo.size == side * side)
         var best = -1.0
@@ -60,7 +60,7 @@ internal object CoinMatcher {
         return best
     }
 
-    // Both directions reduce the effect of fitting one crop to another.
+    // Comparar en ambos sentidos reduce el efecto del ajuste entre recortes.
     fun bidirectionalScore(reference: IntArray, photo: IntArray): Double =
         (alignedCorrelation(reference, photo) + alignedCorrelation(photo, reference)) / 2.0
 
@@ -74,7 +74,7 @@ internal object CoinMatcher {
         val rect = Rect(bounds)
         if (!rect.intersect(0, 0, bitmap.width, bitmap.height) || rect.width() < 16 || rect.height() < 16) return null
         val pixels = IntArray(side * side)
-        // Sample the centre of each cell without allocating intermediate bitmaps.
+        // Muestrea el centro de cada celda sin crear bitmaps intermedios.
         for (y in 0 until side) for (x in 0 until side) {
             val px = rect.left + ((x + .5f) * rect.width() / side).toInt().coerceAtMost(rect.width() - 1)
             val py = rect.top + ((y + .5f) * rect.height() / side).toInt().coerceAtMost(rect.height() - 1)
@@ -90,15 +90,37 @@ internal object CoinMatcher {
         return pixels
     }
 
-    fun loadLearned(context: Context): List<Pair<String, IntArray>> = CoinReferences.files(context)
-        .sortedByDescending { it.lastModified() }.groupBy { CoinReferences.coinId(it) }.values.flatMap { it.take(5) }.mapNotNull { file ->
-        val image = BitmapFactory.decodeFile(file.absolutePath) ?: return@mapNotNull null
-        try { sample(image, Rect(0, 0, image.width, image.height))?.let { CoinReferences.coinId(file) to it } }
-        finally { image.recycle() }
+    private data class PersonalSnapshot(val root: String, val revision: Long, val byCoin: Map<String, List<IntArray>>)
+    @Volatile private var personalCache: PersonalSnapshot? = null
+
+    /** Las fotos confirmadas se vuelven a leer solo cuando cambia su índice. */
+    fun loadLearned(context: Context, limitPerCoin: Int = 5): List<Pair<String, IntArray>> {
+        val root = context.filesDir.absolutePath
+        val revision = CoinReferences.revision.value
+        val snapshot = personalCache?.takeIf { it.root == root && it.revision == revision } ?: synchronized(this) {
+            personalCache?.takeIf { it.root == root && it.revision == revision } ?: run {
+                val grouped = CoinReferences.files(context).sortedByDescending { it.lastModified() }
+                    .groupBy(CoinReferences::coinId).mapValues { (_, files) ->
+                        files.mapNotNull { file ->
+                            val image = BitmapFactory.decodeFile(file.absolutePath) ?: return@mapNotNull null
+                            try { sample(image, Rect(0, 0, image.width, image.height)) }
+                            finally { image.recycle() }
+                        }
+                    }
+                PersonalSnapshot(root, revision, grouped).also { personalCache = it }
+            }
+        }
+        return snapshot.byCoin.flatMap { (id, templates) -> templates.take(limitPerCoin).map { id to it } }
     }
 
-    /** Catalog and personal examples are sampled once, off the camera UI thread. */
-    fun loadCatalog(context: Context): List<Pair<String, IntArray>> {
+    @Volatile private var catalogCache: List<Pair<String, IntArray>>? = null
+
+    /** Los recursos del catálogo son inmutables durante la vida del proceso. */
+    fun loadCatalog(context: Context): List<Pair<String, IntArray>> = catalogCache ?: synchronized(this) {
+        catalogCache ?: loadCatalogUncached(context.applicationContext).also { catalogCache = it }
+    }
+
+    private fun loadCatalogUncached(context: Context): List<Pair<String, IntArray>> {
         val templates = mutableListOf<Pair<String, IntArray>>()
         val fauna = BitmapFactory.decodeResource(context.resources, R.drawable.fauna_referencias)
         val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
@@ -133,47 +155,16 @@ internal object CoinMatcher {
     }
 
     fun suggest(context: Context, photo: Bitmap, boxes: List<Rect>, learnedOnly: Boolean = false): Map<Int, Suggestion> {
-        val heritage = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_lamina_original) ?: return emptyMap()
-        val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
-        val toribio = BitmapFactory.decodeResource(context.resources, R.drawable.coin_con_03)
-        val fauna = BitmapFactory.decodeResource(context.resources, R.drawable.fauna_referencias)
-        try {
-            val templates = mutableListOf<Pair<String, IntArray>>()
-            if (!learnedOnly) Catalog.coins.forEach { coin ->
-                val img: Bitmap
-                val rect: Rect
-                when {
-                    coin.id.startsWith("rop-") -> { img = heritage; val n = coin.number - 1; rect = Rect((n % 5) * 100, (n / 5) * 100, (n % 5 + 1) * 100, (n / 5 + 1) * 100) }
-                    coin.id.startsWith("muj-") && women != null -> { img = women; val x = (coin.number - 1) * 220; rect = Rect(x, 0, x + 220, 220) }
-                    coin.id.startsWith("fau-") && fauna != null -> { img = fauna; val box = FaunaImages.box(coin) ?: return@forEach; rect = Rect(box.x, box.y, box.x + box.side, box.y + box.side) }
-                    coin.id == "con-03" && toribio != null -> { img = toribio; rect = Rect(0, 0, img.width, img.height) }
-                    else -> return@forEach
-                }
-                sample(img, rect)?.let { templates += coin.id to it }
-            }
-            if (!learnedOnly) Catalog.coins.forEach { coin ->
-                val pair = PairImages.get(coin) ?: return@forEach
-                val img = BitmapFactory.decodeResource(context.resources, pair.resource) ?: return@forEach
-                try {
-                    val side = minOf(img.width / 2, img.height)
-                    sample(img, Rect(0, 0, side, side))?.let { templates += coin.id to it }
-                } finally { img.recycle() }
-            }
-            CoinReferences.files(context).forEach { file ->
-                val img = BitmapFactory.decodeFile(file.absolutePath) ?: return@forEach
-                try { sample(img, Rect(0, 0, img.width, img.height))?.let { templates += CoinReferences.coinId(file) to it } }
-                finally { img.recycle() }
-            }
-            return boxes.mapIndexedNotNull { index, rect ->
+        val templates = (if (learnedOnly) emptyList() else loadCatalog(context)) + loadLearned(context, Int.MAX_VALUE)
+        return boxes.mapIndexedNotNull { index, rect ->
                 val crop = sample(photo, rect) ?: return@mapIndexedNotNull null
                 val scores = templates.map { (id, template) ->
                     Suggestion(id, bidirectionalScore(template, crop))
                 }.groupBy { it.coinId }.map { (_, matches) -> matches.maxBy { it.similarity } }.sortedByDescending { it.similarity }
                 val best = scores.firstOrNull() ?: return@mapIndexedNotNull null
                 val next = scores.getOrNull(1)?.similarity ?: 0.0
-                // Conservative heuristic, not a calibrated probability. Always require user confirmation.
+                // Heurística sin calibrar: siempre requiere confirmación del usuario.
                 if (best.similarity >= (if (learnedOnly) .62 else .86) && best.similarity - next >= (if (learnedOnly) .02 else .04)) index to best else null
-            }.toMap()
-        } finally { heritage.recycle(); women?.recycle(); toribio?.recycle(); fauna?.recycle() }
+        }.toMap()
     }
 }

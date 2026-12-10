@@ -88,15 +88,23 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                 lastTime = now
                                 val raw = frame.toBitmap()
                                 val angle = frame.imageInfo.rotationDegrees
-                                val upright = if (angle == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(angle.toFloat()) }, true)
+                                var cropped: Bitmap? = null
+                                var upright: Bitmap? = null
                                 try {
                                     val vw = previewView.width
                                     val vh = previewView.height
                                     if (vw <= 0 || vh <= 0) return@setAnalyzer
-                                    val bounds = FrameGeometry.guide(upright.width, upright.height, vw, vh)
-                                    val rect = Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                                    val rotatedWidth = if (angle == 90 || angle == 270) raw.height else raw.width
+                                    val rotatedHeight = if (angle == 90 || angle == 270) raw.width else raw.height
+                                    val bounds = FrameGeometry.guide(rotatedWidth, rotatedHeight, vw, vh)
+                                    val src = FrameGeometry.toRaw(bounds, raw.width, raw.height, angle)
+                                    val cut = Bitmap.createBitmap(raw, src.left, src.top, src.right - src.left, src.bottom - src.top)
+                                    cropped = cut
+                                    val photo = if (angle == 0) cut else Bitmap.createBitmap(cut, 0, 0, cut.width, cut.height, Matrix().apply { postRotate(angle.toFloat()) }, true)
+                                    upright = photo
+                                    val rect = Rect(0, 0, photo.width, photo.height)
                                     if (captureMode && captureRequested.getAndSet(false)) {
-                                        val crop = Bitmap.createBitmap(upright, rect.left, rect.top, rect.width(), rect.height())
+                                        val crop = photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte")
                                         paused.set(true)
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) onCapture(crop) else crop.recycle() }
                                     }
@@ -108,14 +116,14 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                             if (!disposed.get()) { referenceCount = count; referencesLoaded = true }
                                         }
                                     }
-                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(upright, rect, templates) else emptyList()
+                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(photo, rect, templates) else emptyList()
                                     val stable = if (!captureMode) evidence.observe(candidates) else false
                                     if (!captureMode) ContextCompat.getMainExecutor(context).execute {
                                         if (!disposed.get() && !paused.get()) { liveCandidates = candidates; liveStable = stable }
                                     }
                                     val manual = !captureMode && reviewRequested.getAndSet(false)
                                     if (manual && stable && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
-                                        val crop = Bitmap.createBitmap(upright, rect.left, rect.top, rect.width(), rect.height())
+                                        val crop = photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte")
                                         ContextCompat.getMainExecutor(context).execute {
                                             if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
                                         }
@@ -123,7 +131,11 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay una coincidencia estable. Ajusta el enfoque y la iluminación, o registra la moneda manualmente." }
                                     }
                                     failures = 0
-                                } finally { if (upright !== raw) upright.recycle(); raw.recycle() }
+                                } finally {
+                                    if (upright != null && upright !== cropped && upright !== raw) upright.recycle()
+                                    if (cropped != null && cropped !== raw) cropped.recycle()
+                                    raw.recycle()
+                                }
                             }
                         } catch (_: Exception) {
                             failures++

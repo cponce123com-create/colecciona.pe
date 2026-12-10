@@ -5,9 +5,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
-import androidx.core.content.FileProvider
-import androidx.compose.runtime.saveable.rememberSaveable
-import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -41,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.text.Normalizer
 
 private fun readPhoto(context: android.content.Context, uri: Uri): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -86,7 +82,6 @@ fun ScanScreen(dao: CollectionDao) {
     var singleCoinPhoto by remember { mutableStateOf(false) }
     var rectangles by remember { mutableStateOf<List<Rect>>(emptyList()) }
     var detecting by remember { mutableStateOf(false) }
-    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     if (live) {
         LiveCoinScanner(dao, captureMode, onClose = { live = false }, onCapture = { photo ->
             bitmap = photo; guidedPhoto = true; pending = emptyList(); assigned = emptyMap(); selectedObject = null
@@ -117,7 +112,7 @@ fun ScanScreen(dao: CollectionDao) {
             finally { matching = false }
         } else matching = false
     }
-    fun loadImage(uri: Uri, deleteAfter: Boolean = false) {
+    fun loadImage(uri: Uri) {
         scope.launch {
             try {
                 val image = withContext(Dispatchers.IO) { readPhoto(context, uri) }
@@ -125,21 +120,14 @@ fun ScanScreen(dao: CollectionDao) {
                     bitmap = image; guidedPhoto = false; pending = emptyList(); assigned = emptyMap(); selectedObject = null; query = ""; saved = false; error = null; referenceMessage = null; singleCoinPhoto = false
                 }
             } catch (_: Exception) { error = "No se pudo abrir la imagen." }
-            finally {
-                if (deleteAfter) runCatching { context.contentResolver.delete(uri, null, null) }
-            }
-        }
-    }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        val uri = cameraUri?.let(Uri::parse)
-        cameraUri = null
-        if (uri != null) {
-            if (success) loadImage(uri, deleteAfter = true)
-            else runCatching { context.contentResolver.delete(uri, null, null) }
         }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) loadImage(uri)
+    }
+    val choices = remember(query) {
+        val term = SearchIndex.normalizar(query.trim())
+        Catalog.coins.filter { SearchIndex.coincide(it, term) }
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Button(onClick = { captureMode = false; live = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Reconocer con cámara en vivo") } }
@@ -259,9 +247,6 @@ fun ScanScreen(dao: CollectionDao) {
             item { Text("Para guardar una foto como referencia, asigna cada objeto detectado. Si no se detectó, marca la opción solo cuando la foto tenga una moneda.", style = MaterialTheme.typography.bodySmall) }
             item { Text(if (selectedObject == null) "Agregar moneda manualmente" else "Elegir diseño para objeto ${selectedObject!! + 1}", fontWeight = FontWeight.SemiBold) }
             item { OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Buscar moneda, región o serie") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-            fun searchable(value: String) = Normalizer.normalize(value, Normalizer.Form.NFD).replace("\\p{M}+".toRegex(), "").lowercase()
-            val term = searchable(query.trim())
-            val choices = Catalog.coins.filter { searchable(it.name).contains(term) || searchable(it.region).contains(term) || searchable(Catalog.seriesOf(it).title).contains(term) }
             item { Text("${choices.size} diseños disponibles", style = MaterialTheme.typography.labelSmall) }
             items(choices, key = { "choice-${it.id}" }) { coin ->
                 OutlinedButton(onClick = {

@@ -11,4 +11,16 @@ internal object FrameGeometry {
         val top = (frameHeight - side) / 2
         return Bounds(left, top, left + side, top + side)
     }
+    /** Transforma un rectángulo vertical a coordenadas del fotograma original. */
+    fun toRaw(bounds: Bounds, rawWidth: Int, rawHeight: Int, rotation: Int): Bounds {
+        require(rawWidth > 0 && rawHeight > 0)
+        return when (rotation) {
+            0 -> bounds
+            90 -> Bounds(bounds.top, rawHeight - bounds.right, bounds.bottom, rawHeight - bounds.left)
+            180 -> Bounds(rawWidth - bounds.right, rawHeight - bounds.bottom, rawWidth - bounds.left, rawHeight - bounds.top)
+            270 -> Bounds(rawWidth - bounds.bottom, bounds.left, rawWidth - bounds.top, bounds.right)
+            else -> throw IllegalArgumentException("Rotación no admitida: $rotation")
+        }.also { require(it.left >= 0 && it.top >= 0 && it.right <= rawWidth && it.bottom <= rawHeight && it.right > it.left && it.bottom > it.top) }
+    }
+
 }

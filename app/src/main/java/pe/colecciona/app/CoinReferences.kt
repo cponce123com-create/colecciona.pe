@@ -2,17 +2,33 @@ package pe.colecciona.app
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Rect
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Confirmed user photographs stay private to the app and are never uploaded. */
+/** Las fotos confirmadas son privadas y permanecen en el dispositivo. */
 internal object CoinReferences {
+    private val patronArchivo = Regex("[a-z]+-[0-9]+_[a-f0-9-]+\\.(jpg|png)")
+    private var raizIndice: String? = null
+    private var indice: Map<String, List<File>>? = null
+    private val cambios = MutableStateFlow(0L)
+    val revision = cambios.asStateFlow()
     private fun directory(context: Context) = File(context.filesDir, "coin-references").apply { mkdirs() }
-    fun files(context: Context): List<File> = directory(context).listFiles()?.filter { it.isFile && it.name.matches(Regex("[a-z]+-[0-9]+_[a-f0-9-]+\\.(jpg|png)")) } ?: emptyList()
+    // Ejecutar fuera del hilo principal: la primera consulta accede al almacenamiento.
+    @Synchronized private fun index(context: Context): Map<String, List<File>> {
+        val dir = directory(context)
+        if (raizIndice != dir.absolutePath || indice == null) {
+            raizIndice = dir.absolutePath
+            indice = (dir.listFiles()?.filter { it.isFile && patronArchivo.matches(it.name) } ?: emptyList()).groupBy(::coinId)
+        }
+        return indice.orEmpty()
+    }
+    fun files(context: Context): List<File> = index(context).values.flatten()
     fun coinId(file: File) = file.name.substringBefore('_')
-    fun first(context: Context, coinId: String): File? = files(context).firstOrNull { this.coinId(it) == coinId }
+    fun first(context: Context, coinId: String): File? = index(context)[coinId]?.firstOrNull()
+    @Synchronized fun invalidate() { indice = null; cambios.value += 1 }
     fun save(context: Context, coinId: String, bitmap: Bitmap, bounds: Rect): Boolean {
         if (Catalog.coins.none { it.id == coinId }) return false
         val rect = Rect(bounds)
@@ -34,7 +50,9 @@ internal object CoinReferences {
         canvas.drawBitmap(scaled, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
         return try {
             val ok = tmp.outputStream().use { circular.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            ok && tmp.renameTo(target)
+            val guardado = ok && tmp.renameTo(target)
+            if (guardado) invalidate()
+            guardado
         } finally {
             tmp.delete()
             circular.recycle()
