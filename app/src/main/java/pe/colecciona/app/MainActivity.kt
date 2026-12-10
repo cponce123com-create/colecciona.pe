@@ -130,7 +130,7 @@ fun Colecciona(dao: CollectionDao) {
             TopAppBar(
                 title = { Row(verticalAlignment = Alignment.CenterVertically) {
                     if (screen == Screen.HOME && selected == null) {
-                        Box(Modifier.size(38.dp).background(Gold, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Star, null, tint = Green, modifier = Modifier.size(21.dp)) }
+                        Image(painterResource(R.drawable.colecciona_logo), contentDescription = "Logo de Colecciona.pe", modifier = Modifier.size(42.dp).clip(CircleShape), contentScale = ContentScale.Fit)
                         Spacer(Modifier.width(11.dp))
                     }
                     Column {
