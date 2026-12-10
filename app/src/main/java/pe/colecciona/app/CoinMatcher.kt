@@ -106,6 +106,7 @@ internal object CoinMatcher {
         val heritage = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_lamina_original) ?: return emptyMap()
         val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
         val toribio = BitmapFactory.decodeResource(context.resources, R.drawable.coin_con_03)
+        val fauna = BitmapFactory.decodeResource(context.resources, R.drawable.fauna_referencias)
         try {
             val templates = mutableListOf<Pair<String, IntArray>>()
             if (!learnedOnly) Catalog.coins.forEach { coin ->
@@ -114,6 +115,7 @@ internal object CoinMatcher {
                 when {
                     coin.id.startsWith("rop-") -> { img = heritage; val n = coin.number - 1; rect = Rect((n % 5) * 100, (n / 5) * 100, (n % 5 + 1) * 100, (n / 5 + 1) * 100) }
                     coin.id.startsWith("muj-") && women != null -> { img = women; val x = (coin.number - 1) * 220; rect = Rect(x, 0, x + 220, 220) }
+                    coin.id.startsWith("fau-") && fauna != null -> { img = fauna; val box = FaunaImages.box(coin) ?: return@forEach; rect = Rect(box.x, box.y, box.x + box.side, box.y + box.side) }
                     coin.id == "con-03" && toribio != null -> { img = toribio; rect = Rect(0, 0, img.width, img.height) }
                     else -> return@forEach
                 }
@@ -134,6 +136,6 @@ internal object CoinMatcher {
                 // Conservative heuristic, not a calibrated probability. Always require user confirmation.
                 if (best.similarity >= (if (learnedOnly) .62 else .86) && best.similarity - next >= (if (learnedOnly) .02 else .04)) index to best else null
             }.toMap()
-        } finally { heritage.recycle(); women?.recycle(); toribio?.recycle() }
+        } finally { heritage.recycle(); women?.recycle(); toribio?.recycle(); fauna?.recycle() }
     }
 }
