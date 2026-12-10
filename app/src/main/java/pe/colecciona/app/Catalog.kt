@@ -98,7 +98,7 @@ object Catalog {
         "pla-07" -> "20 de noviembre de 2018"; "pla-08" -> "29 de enero de 2019"; "pla-09" -> "9 de octubre de 2019"; "pla-10" -> "4 de julio de 2018"
         "cer-01" -> "17 de octubre de 2024"; "cer-02" -> "19 de diciembre de 2024"
         "cer-03" -> "16 de julio de 2025"; "cer-04" -> "4 de diciembre de 2025"; "cer-05" -> "18 de junio de 2026"
-        "bic-01" -> "27 de julio de 2021"; "bic-02" -> "Agosto de 2021"; "bic-03" -> "Agosto de 2021"; "bic-04" -> "14 de octubre de 2021"; "bic-05" -> "Octubre de 2021"; "bic-06" -> "Septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "31 de octubre de 2024"; "bic-09" -> "5 de diciembre de 2024";
+        "bic-01" -> "27 de julio de 2021"; "bic-02" -> "18 de agosto de 2021"; "bic-03" -> "11 de agosto de 2021"; "bic-04" -> "14 de octubre de 2021"; "bic-05" -> "2 de junio de 2021"; "bic-06" -> "21 de septiembre de 2022"; "bic-07" -> "31 de julio de 2024"; "bic-08" -> "31 de octubre de 2024"; "bic-09" -> "5 de diciembre de 2024";
         "muj-01", "muj-02", "muj-03" -> "30 de diciembre de 2020";
         "con-01" -> "9 de octubre de 2020"; "con-02" -> "19 de mayo de 2021"; "con-03" -> "10 de noviembre de 2021"; "con-04" -> "4 de mayo de 2022"; "con-05", "con-06" -> "21 de diciembre de 2022"; "con-07" -> "10 de mayo de 2023"; "con-08" -> "19 de septiembre de 2023"; "con-09" -> "13 de diciembre de 2023"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
@@ -109,6 +109,7 @@ object Catalog {
         "fau-08" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-008-2019-bcrp.pdf"
         "fau-09" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-015-2019-bcrp.pdf"
         "bic-04" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0030-2021-bcrp.pdf"
+        "bic-05" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0013-2021-bcrp.pdf"
         "cer-02" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2024/circular-0032-2024-bcrp.pdf"
         "pla-07" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2018/circular-036-2018-bcrp.pdf"
         "pla-08" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-002-2019-bcrp.pdf"

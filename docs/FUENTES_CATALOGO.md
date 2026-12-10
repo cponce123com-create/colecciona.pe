@@ -47,3 +47,34 @@ La fuente no indica una licencia expresa para estas imágenes y no se ha confirm
 Se añadieron láminas individuales de las 26 monedas de la serie, procedentes de las fichas de [Colecciones chéveres](https://coleccionescheveres.blogspot.com/2016/10/coleccion-riqueza-y-orgullo-del-peru_12.html); la aplicación enlaza a la fuente individual de cada una. Cada archivo de origen tiene 856 × 450 píxeles y muestra reverso y anverso. La aplicación muestra la mitad izquierda, con aproximadamente 428 píxeles de ancho, en lugar de la lámina anterior de aproximadamente 100 píxeles por moneda. Se verificó visualmente la correspondencia entre los motivos, los nombres y sus identificadores.
 
 No consta una licencia explícita para las imágenes individuales de terceros; la autorización de redistribución está pendiente de comprobar antes de publicar la aplicación.
+
+
+## Monedas de plata: 19 imágenes
+
+Los anversos y reversos proceden del catálogo de [Medallas del Perú](https://www.medallasdelperu.com/monedas-conmemorativas.html). El catálogo identifica cada pieza, documenta la emisión y agradece a diversos autores por sus fotografías. Se contrastaron los reversos con el título de cada ficha y las descripciones de sus circulares; la app enlaza al catálogo de origen. Cada recurso empareja el reverso a la izquierda y el anverso a la derecha. Se redujeron los originales que superaban 590 píxeles por lado y se mantuvieron sin ampliar los demás. Los reversos originales tienen entre 493 y 593 píxeles por lado.
+
+El catálogo atribuye fotografías a distintos colaboradores y no declara una licencia general de redistribución; debe obtenerse o verificarse autorización antes de una distribución pública. Las imágenes existentes del usuario siguen teniendo prioridad.
+
+La moneda de la Marina fue puesta en circulación el 2 de junio de 2021, según [la circular 0013-2021-BCRP](https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2021/circular-0013-2021-bcrp.pdf); se corrigió la fecha anterior en el catálogo.
+
+| Identificador | Reverso de origen | Anverso de origen |
+| --- | --- | --- |
+| bic-01 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_PIP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_PIP/1.png) |
+| bic-02 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_BEP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_BEP/1.png) |
+| bic-03 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_BMRE/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_BMRE/1.png) |
+| bic-04 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_BNP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_BNP/1.png) |
+| bic-05 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_MGP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2021_1_Sol_200_MGP/1.png) |
+| bic-06 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2022_1_Sol_200_Congreso/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2022_1_Sol_200_Congreso/1.png) |
+| bic-07 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Junin/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Junin/1.png) |
+| bic-08 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_BCSJ/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_BCSJ/1.png) |
+| bic-09 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Ayacucho/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Ayacucho/1.png) |
+| pla-01 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2022_1_Sol_100_BCRP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2022_1_Sol_100_BCRP/1.png) |
+| pla-02 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Raimondi/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2024_1_Sol_200_Raimondi/1.png) |
+| pla-03 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_100_Tarata/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_100_Tarata/1.png) |
+| pla-04 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_200_El_Peruano/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_200_El_Peruano/1.png) |
+| pla-05 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_200_GCNC/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2025_1_Sol_200_GCNC/1.png) |
+| pla-06 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2026_1_Sol_BRPUSA/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2026_1_Sol_BRPUSA/1.png) |
+| pla-07 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_CNM/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_CNM/1.png) |
+| pla-08 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_FAP/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_FAP/1.png) |
+| pla-09 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_Palma/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2019_1_Sol_100_Palma/1.png) |
+| pla-10 | [Reverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_ENSABA/2.png) | [Anverso](https://www.medallasdelperu.com/img/MONEDAS/BCRP/2018_1_Sol_ENSABA/1.png) |

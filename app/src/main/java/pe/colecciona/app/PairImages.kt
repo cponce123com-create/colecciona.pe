@@ -2,10 +2,29 @@ package pe.colecciona.app
 
 /** Reference plates show the coin reverse on the left and obverse on the right. */
 internal object PairImages {
-    data class Item(val resource: Int, val source: String)
+    data class Item(val resource: Int, val source: String, val credit: String = "Colecciones chéveres")
     private const val constructor = "https://coleccionescheveres.blogspot.com/2025/02/constructores-de-la-republica-bicentenario-moneda-"
     private const val natural = "https://coleccionescheveres.blogspot.com/2025/01/recursos-naturales-del-peru-moneda-"
     private val images = mapOf(
+        "bic-01" to Item(R.drawable.pair_bic_01, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-02" to Item(R.drawable.pair_bic_02, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-03" to Item(R.drawable.pair_bic_03, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-04" to Item(R.drawable.pair_bic_04, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-05" to Item(R.drawable.pair_bic_05, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-06" to Item(R.drawable.pair_bic_06, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-07" to Item(R.drawable.pair_bic_07, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-08" to Item(R.drawable.pair_bic_08, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "bic-09" to Item(R.drawable.pair_bic_09, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-01" to Item(R.drawable.pair_pla_01, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-02" to Item(R.drawable.pair_pla_02, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-03" to Item(R.drawable.pair_pla_03, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-04" to Item(R.drawable.pair_pla_04, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-05" to Item(R.drawable.pair_pla_05, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-06" to Item(R.drawable.pair_pla_06, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-07" to Item(R.drawable.pair_pla_07, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-08" to Item(R.drawable.pair_pla_08, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-09" to Item(R.drawable.pair_pla_09, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
+        "pla-10" to Item(R.drawable.pair_pla_10, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
         "rop-01" to Item(R.drawable.pair_rop_01, "https://coleccionescheveres.blogspot.com/2024/12/riqueza-y-orgullo-del-peru-moneda-tumi-de-oro.html"),
         "rop-02" to Item(R.drawable.pair_rop_02, "https://coleccionescheveres.blogspot.com/2024/12/riqueza-y-orgullo-del-peru-moneda-sarcofagos-de-karajia.html"),
         "rop-03" to Item(R.drawable.pair_rop_03, "https://coleccionescheveres.blogspot.com/2024/12/riqueza-y-orgullo-del-peru-moneda-estela-de-raimondi.html"),
