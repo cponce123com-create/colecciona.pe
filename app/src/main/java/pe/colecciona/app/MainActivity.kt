@@ -385,6 +385,20 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         Card(colors = CardDefaults.cardColors(containerColor = Sand), shape = RoundedCornerShape(16.dp)) { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("En mi colección", fontWeight = FontWeight.Bold); Text(if (quantity == 0) "Aún no la tienes" else "$quantity ejemplares", style = MaterialTheme.typography.bodySmall) }; OutlinedButton(onClick = remove, enabled = quantity > 0, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("−") }; Text("$quantity", modifier = Modifier.padding(horizontal = 12.dp)); Button(onClick = add, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+") } } }
         Text("Su historia", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         Text(Catalog.description(coin), style = MaterialTheme.typography.bodyLarge)
+        val visualDetails = remember(coin.id) {
+            runCatching {
+                val text = context.assets.open("visual_details.json").bufferedReader().use { it.readText() }
+                val array = org.json.JSONObject(text).optJSONObject(coin.id)?.optJSONArray("details")
+                if (array == null) emptyList() else (0 until array.length()).map { array.getString(it) }
+            }.getOrDefault(emptyList())
+        }
+        Text("Detalles visuales", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        if (visualDetails.isEmpty()) {
+            Text("Ficha visual detallada pendiente de revisión.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text("Observaciones de la imagen de referencia; no son detecciones del escáner.", style = MaterialTheme.typography.bodySmall)
+            visualDetails.forEachIndexed { index, detail -> Text("${index + 1}. $detail", style = MaterialTheme.typography.bodyMedium) }
+        }
         Text("Características", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
         val metalDetails = if (Catalog.isSilver(coin)) "Material: plata 0,925\nPeso fino: 1 onza troy\nDiámetro: 37,00 mm\nCalidad: proof\nEmisión máxima: ${if (coin.id == "pla-01") "10 000" else "5 000"} unidades" else "Material: alpaca\nDiámetro: 25,50 mm\nPeso: 7,32 g" + if (coin.id.startsWith("con-") || coin.id.startsWith("muj-")) "\nEmisión máxima: 10 000 000 unidades" else ""
         Text("Ámbito: ${coin.region}\nPuesta en circulación: ${Catalog.issueDate(coin)}\nValor facial: S/ 1,00\nAnverso: escudo de armas del Perú\nReverso: diseño alusivo a ${coin.name}\n$metalDetails\nCanto: estriado", style = MaterialTheme.typography.bodyLarge)
