@@ -97,6 +97,36 @@ internal object CoinMatcher {
         finally { image.recycle() }
     }
 
+    /** Catalog and personal examples are sampled once, off the camera UI thread. */
+    fun loadCatalog(context: Context): List<Pair<String, IntArray>> {
+        val templates = mutableListOf<Pair<String, IntArray>>()
+        val fauna = BitmapFactory.decodeResource(context.resources, R.drawable.fauna_referencias)
+        val women = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_mujeres)
+        val heritage = BitmapFactory.decodeResource(context.resources, R.drawable.bcrp_lamina_original)
+        try {
+            Catalog.coins.forEach { coin ->
+                val pair = PairImages.get(coin)
+                if (pair != null) {
+                    val image = BitmapFactory.decodeResource(context.resources, pair.resource) ?: return@forEach
+                    try {
+                        val width = minOf(image.width / 2, image.height)
+                        sample(image, Rect(0, 0, width, width))?.let { templates += coin.id to it }
+                    } finally { image.recycle() }
+                } else if (coin.id.startsWith("fau-") && fauna != null) {
+                    val box = FaunaImages.box(coin) ?: return@forEach
+                    sample(fauna, Rect(box.x, box.y, box.x + box.side, box.y + box.side))?.let { templates += coin.id to it }
+                } else if (coin.id.startsWith("muj-") && women != null) {
+                    val x = (coin.number - 1) * 220
+                    sample(women, Rect(x, 0, x + 220, 220))?.let { templates += coin.id to it }
+                } else if (coin.id.startsWith("rop-") && heritage != null) {
+                    val n = coin.number - 1; val x = (n % 5) * 100; val y = (n / 5) * 100
+                    sample(heritage, Rect(x, y, x + 100, y + 100))?.let { templates += coin.id to it }
+                }
+            }
+            return templates
+        } finally { fauna?.recycle(); women?.recycle(); heritage?.recycle() }
+    }
+
     fun rankLearned(photo: Bitmap, rect: Rect, templates: List<Pair<String, IntArray>>): List<Suggestion> {
         val crop = sample(photo, rect) ?: return emptyList()
         return rank(templates, crop).take(3)

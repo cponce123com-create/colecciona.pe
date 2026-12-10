@@ -30,6 +30,15 @@ class CoinMatcherTest {
         assertEquals("first", CoinMatcher.rank(listOf("second" to second, "first" to first), turned).first().coinId)
         assertTrue(CoinMatcher.rank(listOf("first" to first), IntArray(256) { 50 }).isEmpty())
     }
+    @Test fun ranksCatalogAndPersonalExamplesTogetherByCoin() {
+        val catalog = IntArray(256) { (it * 71 + it * it * 13) % 251 }
+        val personal = IntArray(256) { (it * 37 + it * it * 7 + 19) % 253 }
+        val other = IntArray(256) { (it * 29 + it * it * 11) % 249 }
+        val results = CoinMatcher.rank(listOf("a" to catalog, "a" to personal, "b" to other), personal)
+        assertEquals("a", results.first().coinId)
+        assertEquals(1, results.count { it.coinId == "a" })
+        assertTrue(results.first().similarity > .99)
+    }
     @Test fun fourRotationsRestoreImage() {
         val sample = IntArray(256) { it }
         var rotated = sample

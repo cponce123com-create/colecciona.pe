@@ -57,9 +57,12 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     val captureRequested = remember { AtomicBoolean(false) }
     val reviewRequested = remember { AtomicBoolean(false) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-    val refs = remember { CoinReferences.files(context).size }
+    var referenceCount by remember { mutableIntStateOf(0) }
+    var referencesLoaded by remember { mutableStateOf(false) }
+    val reloadReferences = remember { AtomicBoolean(true) }
     if (granted) {
         DisposableEffect(owner, previewView) {
+            reloadReferences.set(true)
             val executor = Executors.newSingleThreadExecutor()
             val future = ProcessCameraProvider.getInstance(context)
             var provider: ProcessCameraProvider? = null
@@ -74,7 +77,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                     var lastTime = 0L
-                    var learnedTemplates: List<Pair<String, IntArray>>? = null
+                    var templates: List<Pair<String, IntArray>> = emptyList()
                     var failures = 0
                     analysis!!.setAnalyzer(executor) { frame ->
                         try {
@@ -95,13 +98,15 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         paused.set(true)
                                         ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) onCapture(crop) else crop.recycle() }
                                     }
-                                    if (!captureMode && learnedTemplates == null) {
-                                        learnedTemplates = CoinMatcher.loadLearned(context)
-                                        if (learnedTemplates.isNullOrEmpty() && refs > 0) ContextCompat.getMainExecutor(context).execute {
-                                            if (!disposed.get()) error = "No se pudieron cargar las fotos de referencia. Vuelve a enseñar una moneda."
+                                    if (!captureMode && reloadReferences.getAndSet(false)) {
+                                        templates = runCatching { CoinMatcher.loadCatalog(context) }.getOrDefault(emptyList()) +
+                                            runCatching { CoinMatcher.loadLearned(context) }.getOrDefault(emptyList())
+                                        val count = templates.map { it.first }.toSet().size
+                                        ContextCompat.getMainExecutor(context).execute {
+                                            if (!disposed.get()) { referenceCount = count; referencesLoaded = true }
                                         }
                                     }
-                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(upright, rect, learnedTemplates.orEmpty()) else emptyList()
+                                    val candidates = if (!captureMode) CoinMatcher.rankLearned(upright, rect, templates) else emptyList()
                                     if (!captureMode) ContextCompat.getMainExecutor(context).execute {
                                         if (!disposed.get() && !paused.get()) liveCandidate = candidates.firstOrNull()
                                     }
@@ -149,13 +154,14 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             Text(if (captureMode) "Fotografiar moneda" else "Cámara en vivo", style = MaterialTheme.typography.titleLarge)
         }
         Text(if (captureMode) "Encaja una moneda en el círculo y toca Enfocar si lo necesitas." else "Centra y enfoca la moneda. Revisa las opciones antes de agregarla.", style = MaterialTheme.typography.bodySmall)
-        if (!captureMode && granted && match == null && refs > 0) {
+        if (!captureMode && granted && match == null && referenceCount > 0) {
             val candidate = liveCandidate
             val candidateName = candidate?.let { item -> Catalog.coins.firstOrNull { it.id == item.coinId }?.name }
             Text(if (candidate == null || candidateName == null) "Similitud visual: —" else "Similitud visual: ${SimilarityDisplay.percent(candidate.similarity)} % · $candidateName", style = MaterialTheme.typography.titleSmall)
             Text("Estimación visual; no confirma que sea una moneda ni garantiza su identidad.", style = MaterialTheme.typography.labelSmall)
         }
-        if (!captureMode && refs == 0) Text("Aún no hay fotos de referencia. Registra primero una moneda con una fotografía para enseñarle a la app.", color = MaterialTheme.colorScheme.error)
+        if (!captureMode && granted && !referencesLoaded) Text("Cargando imágenes de referencia…", style = MaterialTheme.typography.bodySmall)
+        if (!captureMode && granted && referencesLoaded && referenceCount == 0) Text("No se pudieron cargar imágenes de referencia. Prueba cerrar y abrir la cámara.", color = MaterialTheme.colorScheme.error)
         if (!granted) Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (granted) {
@@ -192,7 +198,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             if (boundCamera != null && maxZoom < 2f) Text("El zoom 2× no está disponible en esta cámara.", style = MaterialTheme.typography.labelSmall)
         }
         if (captureMode && granted && error == null) Button(onClick = { captureRequested.set(true) }, modifier = Modifier.fillMaxWidth()) { Text("Tomar foto dentro del círculo") }
-        if (!captureMode && granted && match == null && refs > 0) {
+        if (!captureMode && granted && match == null && referenceCount > 0) {
             Text("La cámara sigue activa hasta que elijas revisar.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, modifier = Modifier.fillMaxWidth()) { Text("Ver posibles monedas") }
         }
@@ -214,6 +220,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                         try {
                             dao.add(coinId)
                             val learned = withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, coinId, current.image, Rect(0, 0, current.image.width, current.image.height)) }.getOrDefault(false) }
+                            if (learned) reloadReferences.set(true)
                             match = null; chosenId = null; current.image.recycle(); paused.set(false)
                             message = if (learned) "Moneda agregada y nueva referencia guardada." else "Moneda agregada; no se pudo guardar otra referencia."
                         } catch (_: Exception) { message = "No se pudo agregar la moneda." }
