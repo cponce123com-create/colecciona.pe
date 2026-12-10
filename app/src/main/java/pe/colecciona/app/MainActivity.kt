@@ -71,7 +71,15 @@ class MainActivity : ComponentActivity() {
         val dao = CollectionDatabase.get(applicationContext).counts()
         setContent {
             ColeccionaTheme {
-                Colecciona(dao)
+                var ready by remember { mutableStateOf(false) }
+                var recoveryError by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    try { PhotoBackup.recover(applicationContext, dao); ready = true }
+                    catch (_: Exception) { recoveryError = true }
+                }
+                if (ready) Colecciona(dao)
+                else if (recoveryError) Text("No se pudo recuperar la restauración interrumpida. Tus datos se conservan; vuelve a abrir la aplicación.")
+                else Text("Preparando colección…")
             }
         }
     }

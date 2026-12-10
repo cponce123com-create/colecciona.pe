@@ -8,6 +8,12 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import android.util.AtomicFile
+import org.json.JSONObject
+import org.json.JSONArray
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -65,25 +71,65 @@ internal object PhotoBackup {
         } catch (error: Exception) { directory.deleteRecursively(); throw error }
     }
 
-    /** Adds photos without overwriting originals; rolls back added files when a normal failure occurs. */
-    suspend fun restore(context: Context, dao: CollectionDao, prepared: Prepared) = withContext(Dispatchers.IO) {
-        val destination = File(context.filesDir, "coin-references").apply { mkdirs() }
-        val added = mutableListOf<File>()
+    private val restoreMutex = Mutex()
+    private fun journal(context: Context) = AtomicFile(File(context.filesDir, "photo-restore-journal.json"))
+
+    private fun writeJournal(context: Context, operation: String, names: List<String>) {
+        val atomic = journal(context)
+        val stream = atomic.startWrite()
         try {
-            prepared.files.forEach { source ->
-                val id = source.name.substringBefore('_')
-                val ext = source.extension
-                val target = File(destination, "${id}_${UUID.randomUUID()}.$ext")
-                added.add(target)
-                source.copyTo(target, overwrite = false)
+            val data = JSONObject().put("operation", operation).put("files", JSONArray(names)).toString()
+            stream.write(data.toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+            atomic.finishWrite(stream)
+        } catch (error: Exception) { atomic.failWrite(stream); throw error }
+    }
+
+    /** Recovery is idempotent: committed database changes keep photos; otherwise delete additions. */
+    private suspend fun recoverLocked(context: Context, dao: CollectionDao) {
+        val atomic = journal(context)
+        if (!atomic.baseFile.exists()) return
+        val data = JSONObject(atomic.openRead().bufferedReader().use { it.readText() })
+        val id = data.getString("operation")
+        val names = data.getJSONArray("files")
+        val committed = dao.lastRestoreId() == id
+        if (!committed) {
+            val folder = File(context.filesDir, "coin-references")
+            for (index in 0 until names.length()) {
+                val name = names.getString(index)
+                require(photoName.matches(name)) { "Registro de restauración inválido" }
+                val file = File(folder, name)
+                check(!file.exists() || file.delete()) { "No se pudo recuperar el respaldo" }
             }
-            dao.restore(prepared.counts)
-            CoinReferences.invalidate()
-        } catch (error: Exception) {
-            added.forEach { it.delete() }
-            CoinReferences.invalidate()
-            throw error
-        } finally { prepared.directory.deleteRecursively() }
+        }
+        atomic.delete()
+        CoinReferences.invalidate()
+    }
+
+    suspend fun recover(context: Context, dao: CollectionDao) = withContext(Dispatchers.IO) {
+        restoreMutex.withLock { recoverLocked(context, dao) }
+    }
+
+    suspend fun restore(context: Context, dao: CollectionDao, prepared: Prepared) = withContext(Dispatchers.IO) {
+        restoreMutex.withLock {
+            recoverLocked(context, dao)
+            val destination = File(context.filesDir, "coin-references").apply { check(exists() || mkdirs()) }
+            val operation = UUID.randomUUID().toString()
+            val targets = prepared.files.map { source -> "${source.name.substringBefore('_')}_${UUID.randomUUID()}.${source.extension}" }
+            writeJournal(context, operation, targets)
+            try {
+                prepared.files.zip(targets).forEach { (source, name) ->
+                    source.inputStream().use { input ->
+                        File(destination, name).outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                    }
+                }
+                dao.restoreWithCommit(prepared.counts, operation)
+                recoverLocked(context, dao)
+            } catch (error: Exception) {
+                withContext(NonCancellable) { recoverLocked(context, dao) }
+                throw error
+            } finally { prepared.directory.deleteRecursively() }
+        }
     }
 
     fun export(context: Context, counts: List<CollectionCount>, out: OutputStream): Int {

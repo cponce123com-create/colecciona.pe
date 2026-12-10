@@ -2,6 +2,11 @@ package pe.colecciona.app
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.room.Room
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,4 +44,30 @@ class PhotoBackupTest {
             PhotoBackup.prepare(context, ByteArrayInputStream(zip("collection.json" to manifest, "photos/rop-01_a123.png" to "bad")))
         }
     }
+    @Test fun interruptedUncommittedRestoreDeletesOnlyAddedFiles() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, CollectionDatabase::class.java).allowMainThreadQueries().build()
+        val folder = File(context.filesDir, "coin-references").apply { mkdirs() }
+        val photo = File(folder, "rop-01_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.png")
+        val journal = File(context.filesDir, "photo-restore-journal.json")
+        try {
+            photo.writeText("partial")
+            journal.writeText(JSONObject().put("operation", "op1").put("files", JSONArray(listOf(photo.name))).toString())
+            PhotoBackup.recover(context, db.counts())
+            assertFalse(photo.exists()); assertFalse(journal.exists())
+        } finally { photo.delete(); journal.delete(); db.close() }
+    }
+    @Test fun committedRestoreKeepsAddedFiles() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, CollectionDatabase::class.java).allowMainThreadQueries().build()
+        val folder = File(context.filesDir, "coin-references").apply { mkdirs() }
+        val photo = File(folder, "rop-01_bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png")
+        val journal = File(context.filesDir, "photo-restore-journal.json")
+        try {
+            photo.writeText("done")
+            db.counts().restoreWithCommit(listOf(CollectionCount("rop-01", 4)), "op2")
+            journal.writeText(JSONObject().put("operation", "op2").put("files", JSONArray(listOf(photo.name))).toString())
+            PhotoBackup.recover(context, db.counts())
+            assertTrue(photo.exists()); assertFalse(journal.exists())
+        } finally { photo.delete(); journal.delete(); db.close() }
+    }
+
 }

@@ -30,7 +30,7 @@ class CollectionMigrationTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, CollectionDatabase::class.java, name)
-            .allowMainThreadQueries().addMigrations(CollectionDatabase.MIGRATION_1_2).build()
+            .allowMainThreadQueries().addMigrations(CollectionDatabase.MIGRATION_1_2, CollectionDatabase.MIGRATION_2_3).build()
         try {
             val rows = db.counts().observeCounts().first().associateBy { it.coinId }
             assertEquals(3, rows.getValue("rop-01").quantity)

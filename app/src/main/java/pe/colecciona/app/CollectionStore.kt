@@ -20,6 +20,9 @@ data class CollectionCount(@PrimaryKey val coinId: String, val quantity: Int, va
     init { require(quantity in 0..1_000_000) { "Cantidad fuera de rango" } }
 }
 
+@Entity(tableName = "restore_commit")
+data class RestoreCommit(@PrimaryKey val slot: Int = 1, val operationId: String)
+
 @Dao
 interface CollectionDao {
     @Query("SELECT * FROM collection_counts") fun observeCounts(): Flow<List<CollectionCount>>
@@ -42,13 +45,22 @@ interface CollectionDao {
         require(counts.map { it.coinId }.toSet().size == counts.size && counts.all { it.coinId in known && it.quantity in 0..1_000_000 })
         clear(); putAll(counts)
     }
+    @Query("SELECT operationId FROM restore_commit WHERE slot = 1")
+    suspend fun lastRestoreId(): String?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putRestoreCommit(commit: RestoreCommit)
+    @Transaction
+    suspend fun restoreWithCommit(counts: List<CollectionCount>, operationId: String) {
+        restore(counts)
+        putRestoreCommit(RestoreCommit(operationId = operationId))
+    }
     @Transaction
     suspend fun addBatch(ids: List<String>) { ids.forEach { add(it) } }
     @Query("UPDATE collection_counts SET quantity = MAX(0, quantity - 1) WHERE coinId = :id")
     suspend fun remove(id: String)
 }
 
-@Database(entities = [CollectionCount::class], version = 2, exportSchema = true)
+@Database(entities = [CollectionCount::class, RestoreCommit::class], version = 3, exportSchema = true)
 abstract class CollectionDatabase : RoomDatabase() {
     abstract fun counts(): CollectionDao
     companion object {
@@ -59,10 +71,15 @@ abstract class CollectionDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE collection_counts ADD COLUMN `updatedAt` INTEGER")
             }
         }
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `restore_commit` (`slot` INTEGER NOT NULL, `operationId` TEXT NOT NULL, PRIMARY KEY(`slot`))")
+            }
+        }
         @Volatile private var instance: CollectionDatabase? = null
         fun get(context: Context): CollectionDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, CollectionDatabase::class.java, "colecciona.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }
