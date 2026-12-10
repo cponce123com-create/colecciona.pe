@@ -15,14 +15,16 @@ internal data class CoinSpecs(
             val root = JSONObject(json)
             require(root.getInt("version") == 1)
             val coins = root.getJSONObject("coins")
-            return coins.keys().asSequence().associateWith { id ->
+            return coins.keys().asSequence().mapNotNull { id ->
+                // A malformed record must not hide the rest of the offline catalog.
+                runCatching {
                 val item = coins.getJSONObject(id)
                 fun number(key: String): Double? = if (item.has(key) && !item.isNull(key)) item.getDouble(key) else null
                 CoinSpecs(
                     category = item.getString("category"), faceValue = item.textOrNull("face_value"),
                     material = item.textOrNull("material"), diameterMm = number("diameter_mm"), weightG = number("weight_g"),
-                    edge = item.textOrNull("edge"), mintage = if (item.has("mintage")) item.getLong("mintage") else null,
-                    circulationDate = item.textOrNull("circulation_date"), mintYear = if (item.has("mint_year")) item.getInt("mint_year") else null,
+                    edge = item.textOrNull("edge"), mintage = if (item.has("mintage") && !item.isNull("mintage")) item.getLong("mintage") else null,
+                    circulationDate = item.textOrNull("circulation_date"), mintYear = if (item.has("mint_year") && !item.isNull("mint_year")) item.getInt("mint_year") else null,
                     source = item.textOrNull("source")
                 ).also { spec ->
                     require(spec.category in setOf("conmemorativa", "circulacion", "historica"))
@@ -32,8 +34,9 @@ internal data class CoinSpecs(
                     require(spec.mintYear == null || spec.mintYear in 1500..2100)
                     val hasFacts = listOf(spec.faceValue, spec.material, spec.diameterMm, spec.weightG, spec.edge, spec.mintage, spec.circulationDate, spec.mintYear).any { it != null }
                     require(!hasFacts || spec.source?.startsWith("https://") == true)
-                }
-            }
+                }.let { id to it }
+                }.getOrNull()
+            }.toMap()
         }
     }
 }

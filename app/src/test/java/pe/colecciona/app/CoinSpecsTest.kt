@@ -27,6 +27,15 @@ class CoinSpecsTest {
     }
     @Test fun rejectsUnreferencedSpecifications() {
         val unsafe = """{"version":1,"coins":{"cer-01":{"category":"conmemorativa","mintage":123}}}"""
-        assertThrows(IllegalArgumentException::class.java) { CoinSpecs.parse(unsafe) }
+        assertTrue(CoinSpecs.parse(unsafe).isEmpty())
     }
+    @Test fun explicitNullsAndInvalidRecordDoNotHideOtherCoins() {
+        val input = """{"version":1,"coins":{"rop-01":{"category":"conmemorativa","mintage":null,"mint_year":null},"rop-02":{"category":"invalid"},"rop-03":{"category":"conmemorativa","mintage":100,"source":"https://example.org/source"}}}"""
+        val specs = CoinSpecs.parse(input)
+        assertNull(specs.getValue("rop-01").mintage)
+        assertNull(specs.getValue("rop-01").mintYear)
+        assertFalse(specs.containsKey("rop-02"))
+        assertEquals(100L, specs.getValue("rop-03").mintage)
+    }
+
 }

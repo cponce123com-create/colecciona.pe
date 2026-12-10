@@ -3,3 +3,11 @@
 **/build/
 local.properties
 *.iml
+
+# Archivos locales y credenciales
+*.keystore
+*.jks
+.kotlin/
+captures/
+*.hprof
+.DS_Store
