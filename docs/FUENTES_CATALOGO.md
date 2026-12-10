@@ -33,3 +33,10 @@ La lámina de Fauna Silvestre procede de [Colecciones chéveres, diciembre de 20
 Las nueve imágenes de Constructores y las tres de Recursos Naturales se obtuvieron de las fichas individuales de [Colecciones chéveres](https://coleccionescheveres.blogspot.com/2021/05/coleccion-constructores-de-la-republica-bicentenario.html), que menciona al BCRP como fuente. Cada archivo conserva ambas caras; en el catálogo se muestra el reverso (izquierda), con aproximadamente 428–430 píxeles de ancho. Se cotejó visualmente cada motivo y el orden de los identificadores. La app incorpora el enlace a cada ficha de origen; las fotografías personales siguen teniendo prioridad si el usuario ya las guardó.
 
 La fuente consultada no declara una licencia expresa para estos archivos ni demuestra por sí sola que las fotografías o composiciones sean de dominio público. La autorización de redistribución sigue pendiente de verificar antes de una publicación pública.
+
+
+## Cerámica Precolombina: cinco fichas
+
+Se incorporan imágenes de referencia de Período Formativo, Mochica, Vicús, Nasca y Recuay, procedentes de las fichas individuales de Colecciones chéveres enlazadas en la aplicación. Cada lámina muestra ambas caras y mide 900 × 450 píxeles; se utiliza la mitad izquierda para el reverso. Las leyendas visibles de Vicús y Recuay se cotejaron con la ficha, ya que algunas etiquetas de las imágenes en la web original son inconsistentes. Las fotografías personales siguen teniendo prioridad.
+
+La fuente no indica una licencia expresa para estas imágenes y no se ha confirmado autorización de redistribución. Debe verificarse antes de su publicación pública.

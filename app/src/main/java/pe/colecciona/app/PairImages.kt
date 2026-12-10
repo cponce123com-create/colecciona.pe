@@ -17,7 +17,12 @@ internal object PairImages {
         "con-09" to Item(R.drawable.pair_con_09, constructor + "jose-manuel-valdes.html"),
         "rec-01" to Item(R.drawable.pair_rec_01, natural + "de-la-quinua.html"),
         "rec-02" to Item(R.drawable.pair_rec_02, natural + "de-la-anchoveta.html"),
-        "rec-03" to Item(R.drawable.pair_rec_03, natural + "del-cacao.html")
+        "rec-03" to Item(R.drawable.pair_rec_03, natural + "del-cacao.html"),
+        "cer-01" to Item(R.drawable.pair_cer_01, "https://coleccionescheveres.blogspot.com/2025/02/ceramica-precolombina-peruana-moneda-periodo-formativo.html"),
+        "cer-02" to Item(R.drawable.pair_cer_02, "https://coleccionescheveres.blogspot.com/2025/02/ceramica-precolombina-peruana-moneda-cultura-mochica.html"),
+        "cer-03" to Item(R.drawable.pair_cer_03, "https://coleccionescheveres.blogspot.com/2025/07/ceramica-precolombina-peruana-moneda-cultura-vicus.html"),
+        "cer-04" to Item(R.drawable.pair_cer_04, "https://coleccionescheveres.blogspot.com/2025/12/ceramica-precolombina-peruana-moneda-cultura-nasca.html"),
+        "cer-05" to Item(R.drawable.pair_cer_05, "https://coleccionescheveres.blogspot.com/2026/06/ceramica-precolombina-peruana-moneda-cultura-recuay.html")
     )
     fun get(coin: Coin): Item? = images[coin.id]
 }
