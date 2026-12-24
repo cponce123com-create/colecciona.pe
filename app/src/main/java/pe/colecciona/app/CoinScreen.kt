@@ -164,8 +164,9 @@ internal fun CoinScreen(coin: Coin, quantity: Int, from: Rect?, onBack: () -> Un
     var own by rememberSaveable { mutableStateOf(AppSettings.ownPhotos) }
     val front = rememberCoin(coin.id, own = own)
     val back by produceState<Bitmap?>(null, coin.id) { value = withContext(Dispatchers.IO) { runCatching { CoinArt.reference(context, coin.id, CoinArt.Face.SHIELD) }.getOrNull() } }
-    val specs by produceState<Map<String, CoinSpecs>>(emptyMap()) { value = withContext(Dispatchers.IO) { runCatching { context.assets.open("coin_specs.json").bufferedReader().use { CoinSpecs.parse(it.readText()) } }.getOrDefault(emptyMap()) } }
+    val specs by produceState<Map<String, CoinSpecs>>(emptyMap()) { value = withContext(Dispatchers.IO) { CoinFacts.all(context) } }
     val info = specs[coin.id]
+    val blank by produceState(false, coin.id) { value = withContext(Dispatchers.IO) { runCatching { CoinArt.isBlank(context, coin.id) }.getOrDefault(false) } }
     LaunchedEffect(Unit) { if (arrival.value < 1f) { launch { spin.turn.snapTo(-360f); spin.turn.animateTo(0f, tween(900, easing = glide)) }; arrival.animateTo(1f, tween(560, easing = glide)) } }
     fun step(by: Int) { direction = by; onStep(by); scope.launch { spin.turn.snapTo(-180f * by); spin.turn.animateTo(0f, tween(650, easing = glide)) } }
 
@@ -204,6 +205,7 @@ internal fun CoinScreen(coin: Coin, quantity: Int, from: Rect?, onBack: () -> Un
                         info?.mintage?.let { Fact(CoinIcons.Stack, "Monedas emitidas", if (it >= 1_000_000) "${comma(it / 1e6)} millones" else "%,d".format(java.util.Locale.ROOT, it).replace(',', ' ')) }
                     }
                     Text(Catalog.description(coin), Modifier.padding(top = 18.dp), style = MaterialTheme.typography.bodyLarge)
+                    if (blank && !hasOwn) Text("Aún no tenemos una foto de esta moneda. Escanéala, elige su nombre y se verá la tuya.", Modifier.padding(top = 10.dp), color = Tone.Corn)
                     MoreFacts(coin, info)
                 }
             }

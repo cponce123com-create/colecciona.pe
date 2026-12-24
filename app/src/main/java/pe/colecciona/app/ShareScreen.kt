@@ -88,11 +88,11 @@ internal object AlbumExport {
             progress(i + 1); file
         }
     }
-    fun intent(context: Context, files: List<File>, text: String): Intent {
+    fun intent(context: Context, files: List<File>, text: String, heading: String = "Compartir mi álbum"): Intent {
         val uris = ArrayList(files.map { FileProvider.getUriForFile(context, "${context.packageName}.compartir", it) })
         val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri("Álbum", uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-        return Intent.createChooser(send, "Compartir mi álbum")
+        return Intent.createChooser(send, heading)
     }
     /** Desde Android 10 no hace falta pedir permiso para guardar en la galería. */
     val canSave = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -114,14 +114,15 @@ internal object AlbumExport {
 }
 
 /** Una hoja a la vez: cada una ocupa varios megas mientras se dibuja. */
-private val drawing = Mutex()
+internal val drawing = Mutex()
 
 @Composable
 internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current
     var parts by remember { mutableStateOf(AlbumParts()) }
     val silver = AppSettings.silver; val name = AppSettings.albumName
-    val pages = remember(counts, silver, parts, name) { AlbumPages.plan(counts, silver, parts, name) }
+    val facts by produceState<Map<String, CoinSpecs>>(emptyMap()) { value = withContext(Dispatchers.IO) { CoinFacts.all(context) } }
+    val pages = remember(counts, silver, parts, name, facts) { AlbumPages.plan(counts, silver, parts, name, facts) }
     var working by remember { mutableStateOf<String?>(null) }
     val pager = rememberPagerState { pages.size }
     fun make(done: suspend (List<File>) -> Unit) {
@@ -140,7 +141,7 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
             RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack)
             Text("Compartir mi álbum", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall)
             RoundIcon(Icons.Default.ContentCopy, "Copiar la lista en texto", glyph = 22.dp) {
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mi colección", AlbumPages.text(counts, silver)))
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mi colección", AlbumPages.text(counts, silver, facts)))
                 onMessage("Lista copiada. Pégala en tu publicación.")
             }
         }
@@ -173,7 +174,7 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
                     make { files -> withContext(Dispatchers.IO) { AlbumExport.save(context, files) }; onMessage("${files.size} imágenes guardadas en tu galería.") }
                 }
                 MainButton(working ?: if (LocalDensity.current.fontScale > 1.15f) "Compartir" else "Compartir ${pages.size} ${if (pages.size == 1) "imagen" else "imágenes"}", Modifier.weight(1f), enabled = working == null, icon = if (working == null) Icons.Default.Share else null) {
-                    make { files -> context.startActivity(AlbumExport.intent(context, files, AlbumPages.text(counts, silver))) }
+                    make { files -> context.startActivity(AlbumExport.intent(context, files, AlbumPages.text(counts, silver, facts))) }
                 }
             }
         }

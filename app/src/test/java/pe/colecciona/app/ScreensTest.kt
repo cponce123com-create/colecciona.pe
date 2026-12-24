@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -50,7 +51,7 @@ class ScreensTest {
     private val missing = setOf("rop-05", "rop-07", "rop-08", "rop-14", "rop-16", "rop-20", "rec-03", "fau-10", "con-03")
 
     @Before fun prepare() {
-        AppSettings.load(context); AppSettings.chooseSilver(false); AppSettings.chooseAlbumName("")
+        AppSettings.load(context); AppSettings.chooseSilver(false); AppSettings.chooseAlbumName(""); AppSettings.chooseUpdates(false); AppSettings.copied(118)
         base = Room.inMemoryDatabaseBuilder(context, CollectionDatabase::class.java).allowMainThreadQueries().build()
         val amounts = listOf(3, 2, 4, 2, 1, 3, 2, 3, 2, 3, 1)
         runBlocking { base.counts().restore(Catalog.shown(false).filter { it.id !in missing }.mapIndexed { i, coin -> CollectionCount(coin.id, amounts[i % amounts.size]) }) }
@@ -72,7 +73,7 @@ class ScreensTest {
         show { Colecciona(base.counts(), film = true) }
         settle(700); shot("01-pelicula")
         settle(9000); shot("02-inicio")
-        compose.onNodeWithText("48").assertIsDisplayed(); compose.onNodeWithText("de 57\ndiseños").assertIsDisplayed()
+        compose.onNodeWithText("48").assertIsDisplayed(); compose.onNodeWithText("repetidas").assertIsDisplayed(); compose.onNodeWithText("de 57\ndiseños").assertIsDisplayed()
     }
     @Test fun staysUpright() {
         val info = context.packageManager.getActivityInfo(android.content.ComponentName(context, MainActivity::class.java), 0)
@@ -85,7 +86,7 @@ class ScreensTest {
         tap("Agregar una"); settle(1200)
         assertEquals(4, runBlocking { base.counts().snapshot().first { it.coinId == "rop-01" }.quantity })
         tap("Dar la vuelta"); settle(900); shot("05-escudo")
-        tap("Volver"); tap("Inicio"); tap("Te faltan 9"); settle(900); shot("06-faltan")
+        tap("Volver"); tap("Inicio"); compose.onNodeWithText("me faltan").performClick(); settle(1800); shot("06-faltan")
     }
     @Test fun silverIsHiddenUntilChosen() {
         show { Colecciona(base.counts(), Screen.SETTINGS) }
@@ -93,6 +94,16 @@ class ScreensTest {
         assertEquals(57, Catalog.shown(AppSettings.silver).size)
         compose.onNodeWithText("Monedas de plata").performClick(); settle(400)
         assertTrue(AppSettings.silver); assertEquals(76, Catalog.shown(AppSettings.silver).size)
+    }
+    @Test fun celebratesACompletedSeries() {
+        AppSettings.copied(-1)
+        show { Colecciona(base.counts(), film = false) }
+        shot("17-recordatorio"); compose.onNodeWithText("Guardar").assertIsDisplayed()
+        tap("Álbum"); compose.onNodeWithText("Me faltan").assertIsDisplayed()
+        runBlocking { base.counts().add("con-03") }; settle(1700); shot("18-celebrar")
+        compose.onNodeWithText("¡Serie completa!").assertIsDisplayed(); settle(4500); shot("19-celebrar-fin")
+        compose.onNodeWithText("Seguir").performClick(); settle(400)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("¡Serie completa!")).assertCountEquals(0)
     }
     @Test fun shareScreen() {
         show { Colecciona(base.counts(), Screen.SHARE) }
@@ -144,6 +155,8 @@ class ScreensTest {
         val counts = runBlocking { base.counts().snapshot() }.associate { it.coinId to it.quantity }
         val pages = AlbumPages.plan(counts, false, AlbumParts(), "Carlos"); val painter = AlbumPainter(context)
         pages.forEachIndexed { i, page -> val picture = painter.paint(page, .75f); save(picture, "20-album-%02d".format(i + 1)); assertEquals(810, picture.width) }
+        for (id in listOf("rop", "fau", "muj")) save(painter.paint(AlbumPage.Poster(Catalog.seriesList.first { it.id == id }, Catalog.shown(false).filter { it.id.startsWith(id) }, "Carlos"), .75f), "30-afiche-$id")
+        AlbumPages.plan(mapOf("rop-01" to 3, "fau-02" to 1), false, AlbumParts(catalog = false, missing = false), "").forEachIndexed { i, page -> save(painter.paint(page, .75f), "31-poco-$i") }
         val files = AlbumExport.files(context, pages.take(2)); assertEquals(2, files.size); assertTrue(files.all { it.length() in 100_000L..3_000_000L })
         AlbumExport.intent(context, files, "texto")
     }

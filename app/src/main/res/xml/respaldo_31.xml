@@ -1,0 +1,6 @@
+<data-extraction-rules>
+    <!-- Copia en la cuenta de Google: sin fotos, por el límite de 25 MB. -->
+    <cloud-backup><include domain="database" path="colecciona.db" /><include domain="database" path="colecciona.db-wal" /><include domain="sharedpref" path="scan-options.xml" /><include domain="sharedpref" path="reference-photos.xml" /></cloud-backup>
+    <!-- Al pasar de un teléfono a otro no hay límite y van las fotos. -->
+    <device-transfer><include domain="database" path="colecciona.db" /><include domain="database" path="colecciona.db-wal" /><include domain="sharedpref" path="scan-options.xml" /><include domain="sharedpref" path="reference-photos.xml" /><include domain="file" path="coin-references/" /></device-transfer>
+</data-extraction-rules>

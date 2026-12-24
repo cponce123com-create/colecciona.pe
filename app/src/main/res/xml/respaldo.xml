@@ -1,0 +1,2 @@
+<!-- Las fotos quedan fuera: con ellas se pasaría el límite de 25 MB y Android no guardaría nada. -->
+<full-backup-content><include domain="database" path="colecciona.db" /><include domain="database" path="colecciona.db-wal" /><include domain="sharedpref" path="scan-options.xml" /><include domain="sharedpref" path="reference-photos.xml" /></full-backup-content>

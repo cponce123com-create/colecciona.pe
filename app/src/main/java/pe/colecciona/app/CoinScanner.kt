@@ -27,11 +27,17 @@ internal object CoinScanner {
     @Volatile private var personal: Personal? = null
 
     private fun baseModel(context: Context): CoinClassifier = base ?: synchronized(this) {
-        base ?: context.assets.open(MODEL).use { it.readBytes() }.let { bytes ->
+        base ?: run {
+            // Un modelo descargado que esta versión no sepa leer se ignora y se usa el que trae la app.
+            val (bytes, model) = CatalogUpdates.model(context)?.let { late -> runCatching { late to CoinClassifier.read(late.inputStream()) }.getOrNull() }
+                ?: context.assets.open(MODEL).use { it.readBytes() }.let { it to CoinClassifier.read(it.inputStream()) }
             modelTag = java.util.zip.CRC32().apply { update(bytes) }.value.toString(16)
-            CoinClassifier.read(bytes.inputStream()).also { base = it }
+            model.also { base = it }
         }
     }
+
+    /** Vuelve a leer el modelo la próxima vez: llegó uno nuevo con el catálogo. */
+    fun forget() = synchronized(this) { base = null; personal = null }
 
     /** Modelo tal como viene en la app; basta para enderezar una foto ya identificada. */
     fun catalogModel(context: Context): CoinClassifier = baseModel(context)

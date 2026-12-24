@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,12 +136,7 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
     fun discard() { (restore as? Restore.WithPhotos)?.copy?.directory?.deleteRecursively(); restore = null }
     DisposableEffect(Unit) { onDispose { if (!restoring) (restore as? Restore.WithPhotos)?.copy?.directory?.deleteRecursively() } }
     fun attempt(problem: String, work: suspend () -> Unit) { scope.launch { try { work() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { onMessage(problem) } } }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) attempt("No se pudo guardar la copia. Revisa el espacio libre.") {
-            val photos = withContext(Dispatchers.IO) { PhotoBackup.export(context, records, context.contentResolver.openOutputStream(uri) ?: error("archivo")) }
-            onMessage("Copia guardada: ${records.sumOf { it.quantity }} monedas y $photos fotos.")
-        }
-    }
+    val save = rememberSaveCopy(records, onMessage)
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) attempt("Ese archivo no es una copia de Colecciona.pe. Tu colección no cambió.") { discard(); restore = withContext(Dispatchers.IO) { Restore.read(context, uri) } }
     }
@@ -166,9 +162,12 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
             SwitchRow("Película al abrir", AppSettings.film) { AppSettings.chooseFilm(it) }
             SwitchRow("Vibrar al contar", AppSettings.vibrate) { AppSettings.chooseVibrate(it) }
             AutoBackupRow(onMessage)
+            SwitchRow("Avisar de monedas nuevas", AppSettings.updates, "Revisa el catálogo por internet una vez al día. No envía tus datos.") { AppSettings.chooseUpdates(it) }
+            var asking by remember { mutableStateOf(false) }
+            TextButton({ asking = true; scope.launch { val found = CatalogUpdates.refresh(context, force = true); asking = false; if (found !is CatalogUpdates.Result.Arrived) onMessage(newsText(found) ?: "Tu catálogo está al día.") } }, enabled = !asking) { Text(if (asking) "Buscando…" else "Buscar monedas nuevas ahora") }
             Text("Tu colección", Modifier.padding(top = 26.dp, bottom = 12.dp), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(Icons.Outlined.FileDownload, "Guardar", Modifier.weight(1f)) { save.launch("colecciona-con-fotos.zip") }
+                Tile(Icons.Outlined.FileDownload, "Guardar", Modifier.weight(1f)) { save() }
                 Tile(Icons.Outlined.Restore, "Recuperar", Modifier.weight(1f)) { open.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/*")) }
                 Tile(Icons.Outlined.TableChart, "Lista", Modifier.weight(1f)) { sheet.launch("colecciona-mi-coleccion.csv") }
             }
@@ -176,7 +175,7 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
                 Tile(Icons.Default.Share, "Compartir álbum", Modifier.weight(1f), onShare)
                 Tile(Icons.Outlined.PhotoLibrary, "Mis fotos ($photos)", Modifier.weight(1f), onPhotos)
             }
-            Text("Todo se guarda solo en este teléfono. Antes de cambiarlo o reinstalar la app, toca Guardar.", Modifier.padding(top = 18.dp), style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
+            Text("Tu colección vive en este teléfono. Si tienes activada la copia de Google de Android, tus cantidades también van ahí, sin las fotos. Antes de cambiar de teléfono o reinstalar, toca Guardar.", Modifier.padding(top = 18.dp), style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
         }
     }
     restore?.let { copy ->
@@ -188,12 +187,35 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
                 attempt("No se pudo recuperar la copia. Tu colección no cambió.") {
                     try {
                         when (copy) { is Restore.WithPhotos -> PhotoBackup.restore(context, dao, copy.copy); is Restore.CountsOnly -> dao.restore(copy.counts) }
-                        onMessage("Copia recuperada.")
+                        AppSettings.copied(copy.counts.sumOf { it.quantity }); onMessage("Copia recuperada.")
                     } finally { restoring = false; restore = null }
                 }
             }, enabled = !restoring) { Text(if (restoring) "Recuperando…" else "Reemplazar") } },
             dismissButton = { TextButton({ discard() }, enabled = !restoring) { Text("Cancelar") } })
     }
+}
+
+/** Guarda la copia completa donde el usuario elija; la usan Ajustes y el recordatorio de Inicio. */
+@Composable
+internal fun rememberSaveCopy(records: List<CollectionCount>, onMessage: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current; val scope = rememberCoroutineScope(); val latest by rememberUpdatedState(records)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val snapshot = latest; val total = snapshot.sumOf { it.quantity }
+                val photos = withContext(Dispatchers.IO) { PhotoBackup.export(context, snapshot, context.contentResolver.openOutputStream(uri) ?: error("archivo")) }
+                AppSettings.copied(total); onMessage("Copia guardada: $total monedas y $photos fotos.")
+            } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { onMessage("No se pudo guardar la copia. Revisa el espacio libre.") }
+        }
+    }
+    return { launcher.launch("colecciona-con-fotos.zip") }
+}
+
+/** Qué decir después de buscar monedas nuevas; nulo si no hay nada que contar. */
+internal fun newsText(result: CatalogUpdates.Result?): String? = when (result) {
+    is CatalogUpdates.Result.Arrived -> if (result.names.isEmpty()) "Catálogo actualizado." else if (result.names.size == 1) "Moneda nueva en el catálogo: ${result.names.single()}." else "${result.names.size} monedas nuevas en el catálogo."
+    CatalogUpdates.Result.NoConnection -> "No se pudo revisar. Comprueba tu conexión."
+    else -> null
 }
 
 internal fun collectionCsv(records: List<CollectionCount>): String {

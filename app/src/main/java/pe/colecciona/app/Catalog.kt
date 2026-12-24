@@ -73,7 +73,7 @@ object Catalog {
         Coin("rop-26", "Arco Parabólico", "Tacna", 2016, 26)
     )
     data class Series(val id: String, val title: String, val expected: Int? = null)
-    val seriesList = listOf(
+    private val firstSeries = listOf(
         Series("rop", "Riqueza y Orgullo del Perú", 26),
         Series("rec", "Recursos Naturales del Perú", 3),
         Series("fau", "Fauna Silvestre Amenazada del Perú", 10),
@@ -85,7 +85,7 @@ object Catalog {
         Series("pla", "Otras conmemorativas de plata")
     )
     private fun entries(prefix: String, names: List<Pair<String, Int>>) = names.mapIndexed { i, (name, year) -> Coin("$prefix-${(i + 1).toString().padStart(2, '0')}", name, "Perú", year, i + 1) }
-    val coins = heritageCoins + entries("rec", listOf("La Quinua" to 2013, "La Anchoveta" to 2013, "El Cacao" to 2013)) +
+    private val firstCoins = heritageCoins + entries("rec", listOf("La Quinua" to 2013, "La Anchoveta" to 2013, "El Cacao" to 2013)) +
         entries("fau", listOf("Oso Andino de Anteojos" to 2017, "Cocodrilo de Tumbes" to 2017, "Cóndor Andino" to 2017, "Tapir Andino" to 2018, "Pava Aliblanca" to 2018, "Jaguar" to 2018, "Suri" to 2018, "Mono Choro Cola Amarilla" to 2019, "Gato Andino" to 2019, "Rana Gigante del Titicaca" to 2019)) +
         entries("con", listOf("Juan Pablo Viscardo y Guzmán" to 2020, "Hipólito Unanue y Pavón" to 2021, "Toribio Rodríguez de Mendoza" to 2021, "Manuel Lorenzo de Vidaurre" to 2022, "José Baquíjano y Carrillo" to 2022, "José Faustino Sánchez Carrión" to 2022, "Francisco Xavier de Luna Pizarro" to 2023, "José de la Mar y Cortázar" to 2023, "José Manuel Valdés" to 2023)) +
         entries("muj", listOf("Heroínas Toledo" to 2020, "Brígida Silva de Ochoa" to 2020, "María Parado de Bellido" to 2020)) +
@@ -94,7 +94,7 @@ object Catalog {
         entries("bic", listOf("Proclamación de la Independencia del Perú" to 2021, "Ejército del Perú" to 2021, "Ministerio de Relaciones Exteriores" to 2021, "Biblioteca Nacional del Perú" to 2021, "Marina de Guerra del Perú" to 2021, "Congreso de la República" to 2022, "Batalla de Junín" to 2024, "Corte Suprema de Justicia" to 2024, "Batalla de Ayacucho" to 2024)) +
         entries("pla", listOf("Centenario del Banco Central de Reserva del Perú" to 2022, "Bicentenario del nacimiento de Antonio Raimondi" to 2024, "Centenario de la reincorporación de Tarata" to 2025, "Bicentenario del Diario Oficial El Peruano" to 2025, "Bicentenario del Colegio Nacional de Ciencias del Cusco" to 2025, "Bicentenario de relaciones diplomáticas Perú y Estados Unidos" to 2026, "450 años de la primera moneda acuñada en Lima" to 2018, "Centenario de la Fuerza Aérea del Perú" to 2019, "Centenario del fallecimiento de Ricardo Palma" to 2019, "Centenario de la Escuela Nacional de Bellas Artes" to 2018))
     fun seriesOf(coin: Coin): Series = seriesList.first { it.id == coin.id.substringBefore('-') }
-    fun issueDate(coin: Coin): String = if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
+    fun issueDate(coin: Coin): String = edition.late[coin.id]?.date ?: if (coin.id.startsWith("rop-")) dates[coin.number - 1] else when (coin.id) {
         "rec-01", "rec-02", "rec-03" -> "24 de julio de 2013"
         "fau-01" -> "19 de julio de 2017"; "fau-08" -> "27 de marzo de 2019"; "fau-09" -> "3 de julio de 2019"
         "pla-07" -> "20 de noviembre de 2018"; "pla-08" -> "29 de enero de 2019"; "pla-09" -> "9 de octubre de 2019"; "pla-10" -> "4 de julio de 2018"
@@ -108,13 +108,29 @@ object Catalog {
     fun progressDenominator(series: Series, included: Int): Int = maxOf(series.expected ?: included, included)
     fun isSilver(coinId: String): Boolean = coinId.startsWith("bic-") || coinId.startsWith("pla-")
     fun isSilver(coin: Coin): Boolean = isSilver(coin.id)
-    private val common = coins.filterNot { isSilver(it.id) }
+
+    /** Moneda que llegó por internet, después de publicada la app. */
+    data class Late(val coin: Coin, val date: String, val description: String, val source: String)
+    private class Edition(val coins: List<Coin>, val series: List<Series>, val late: Map<String, Late>) {
+        val common = coins.filterNot { isSilver(it.id) }
+        val byId = coins.associateBy { it.id }
+    }
+    @Volatile private var edition = Edition(firstCoins, firstSeries, emptyMap())
+    val coins: List<Coin> get() = edition.coins
+    val seriesList: List<Series> get() = edition.series
+    /** Suma novedades al catálogo que trae la app; las que ya existen no se cambian. */
+    fun install(series: List<Series>, late: List<Late>) {
+        val allSeries = firstSeries + series.filter { new -> firstSeries.none { it.id == new.id } }
+        val known = firstCoins.map { it.id }.toSet()
+        val fresh = late.filter { it.coin.id !in known && allSeries.any { s -> s.id == it.coin.id.substringBefore('-') } }.distinctBy { it.coin.id }
+        val order = allSeries.withIndex().associate { it.value.id to it.index }
+        edition = Edition((firstCoins + fresh.map { it.coin }).sortedBy { order.getValue(it.id.substringBefore('-')) }, allSeries, fresh.associateBy { it.coin.id })
+    }
     /** Lo que ve el usuario: las de plata solo aparecen si las activó. */
-    fun shown(silver: Boolean): List<Coin> = if (silver) coins else common
+    fun shown(silver: Boolean): List<Coin> = if (silver) edition.coins else edition.common
     fun shownSeries(silver: Boolean): List<Series> = seriesList.filter { series -> shown(silver).any { seriesOf(it).id == series.id } }
-    private val byId = coins.associateBy { it.id }
-    fun find(coinId: String?): Coin? = byId[coinId]
-    fun sourceOf(coin: Coin): String = when (coin.id) {
+    fun find(coinId: String?): Coin? = edition.byId[coinId]
+    fun sourceOf(coin: Coin): String = edition.late[coin.id]?.source ?: when (coin.id) {
         "esp-01" -> "https://busquedas.elperuano.pe/dispositivo/NL/1276388-1"
         "fau-01" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2017/nota-informativa-2017-07-19.pdf"
         "fau-08" -> "https://www.bcrp.gob.pe/docs/Transparencia/Normas-Legales/Circulares/2019/circular-008-2019-bcrp.pdf"
@@ -149,7 +165,7 @@ object Catalog {
         "pla-06" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2026/nota-informativa-2026-04-30.pdf"
         else -> if (coin.id.startsWith("bic-")) "https://www.bcrp.gob.pe/docs/Publicaciones/Revista-Moneda/moneda-200/moneda-200.pdf" else source
     }
-    fun description(coin: Coin): String = if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
+    fun description(coin: Coin): String = edition.late[coin.id]?.description ?: if (coin.id.startsWith("rop-")) descriptions[coin.number - 1] else when (coin.id) {
         "esp-01" -> "Conmemora los 450 años de la Casa Nacional de Moneda de Lima, creada en 1565. El reverso muestra su patio interior, con la pileta, y la fachada del edificio principal."
         "pla-07" -> "Conmemora los 450 años de la primera moneda acuñada en la Casa de Moneda de Lima. El reverso reproduce esa pieza histórica y el año 1568."
         "pla-08" -> "Conmemora los 100 años de la Fuerza Aérea del Perú. Su reverso muestra el avión North American NA-50 vinculado al capitán José Abelardo Quiñones."

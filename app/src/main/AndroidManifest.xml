@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Solo para bajar monedas nuevas del catálogo. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Android 11+ exige declarar que se usará el motor de voz del teléfono. -->
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
-    <application android:icon="@drawable/colecciona_logo" android:roundIcon="@drawable/colecciona_logo" android:allowBackup="false" android:label="@string/app_name" android:theme="@style/Theme.Colecciona" android:supportsRtl="true">
+    <application android:icon="@drawable/colecciona_logo" android:roundIcon="@drawable/colecciona_logo" android:allowBackup="true" android:fullBackupContent="@xml/respaldo" android:dataExtractionRules="@xml/respaldo_31" android:label="@string/app_name" android:theme="@style/Theme.Colecciona" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

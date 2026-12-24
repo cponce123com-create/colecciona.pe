@@ -12,12 +12,20 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     signingConfigs {
+        // Firma fija de las versiones de prueba; sin ella se usa la llave local de siempre.
+        getByName("debug") {
+            val keystore = providers.environmentVariable("COLECCIONA_DEBUG_KEYSTORE").orNull
+            if (keystore != null) {
+                storeFile = file(keystore); storeType = "pkcs12"; keyAlias = "colecciona"
+                storePassword = providers.environmentVariable("COLECCIONA_DEBUG_PASSWORD").orNull; keyPassword = storePassword
+            }
+        }
         create("releaseEnv") {
             val keystore = providers.environmentVariable("COLECCIONA_KEYSTORE").orNull
             if (keystore != null) storeFile = file(keystore)

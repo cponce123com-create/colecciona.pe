@@ -86,7 +86,7 @@ internal data class AlbumView(val series: String? = "rop", val filter: AlbumFilt
 }
 
 @Composable
-internal fun AlbumScreen(view: AlbumView, setView: (AlbumView) -> Unit, counts: Map<String, Int>, onShare: () -> Unit, onOpen: (Coin, Rect?) -> Unit) {
+internal fun AlbumScreen(view: AlbumView, setView: (AlbumView) -> Unit, counts: Map<String, Int>, onShare: () -> Unit, onCelebrate: (String) -> Unit, onOpen: (Coin, Rect?) -> Unit) {
     val silver = AppSettings.silver
     val base = remember(view.series, view.query, silver) { view.base(silver) }
     val coins = remember(view, counts, silver) { view.coins(counts, silver) }
@@ -111,6 +111,8 @@ internal fun AlbumScreen(view: AlbumView, setView: (AlbumView) -> Unit, counts: 
         Column(Modifier.padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(when { view.query.isNotBlank() -> "Resultados"; series != null -> series.title; else -> "Todas las monedas" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                val done = series != null && view.query.isBlank() && base.size >= 3 && base.all { (counts[it.id] ?: 0) > 0 }
+                if (done) Choice("Celebrar", true) { onCelebrate(series!!.id) }
                 Text("${base.count { (counts[it.id] ?: 0) > 0 }} de ${base.size}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.titleMedium, color = Tone.Soft)
             }
             RidgeBar(base.map { (counts[it.id] ?: 0) > 0 }, Modifier.padding(top = 10.dp))

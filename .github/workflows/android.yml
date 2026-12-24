@@ -13,7 +13,18 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew testDebugUnitTest assembleDebug
+      # Con la clave guardada en GitHub, cada versión se instala encima de la anterior sin perder la colección.
+      - name: Preparar la firma
+        env:
+          CLAVE_APP: ${{ secrets.CLAVE_APP }}
+        run: |
+          if [ -z "$CLAVE_APP" ]; then echo "::warning::Falta el secreto CLAVE_APP: este APK no podrá actualizar a otro."; exit 0; fi
+          clave=$(printf %s "$CLAVE_APP" | tr -d '[:space:]')
+          echo "::add-mask::${clave%%:*}"
+          printf %s "${clave#*:}" | base64 -d > "$RUNNER_TEMP/firma.p12"
+          echo "COLECCIONA_DEBUG_KEYSTORE=$RUNNER_TEMP/firma.p12" >> "$GITHUB_ENV"
+          echo "COLECCIONA_DEBUG_PASSWORD=${clave%%:*}" >> "$GITHUB_ENV"
+      - run: ./gradlew testDebugUnitTest assembleDebug -PversionCode=${{ github.run_number }}
       - name: Mostrar capturas en el registro
         if: always() && contains(github.event.head_commit.message, '[capturas]')
         run: for f in app/build/capturas/*.jpg; do echo "@@$(basename "$f")"; base64 -w 4000 "$f"; done; echo "@@fin"
