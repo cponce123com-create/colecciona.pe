@@ -214,9 +214,9 @@ internal class AlbumPainter(private val context: Context) {
         }
         canvas.drawRect(0f, y - 4, W, y, fill(HOLLOW)); canvas.drawRect(0f, y + height, W, y + height + 4, fill(HOLLOW))
     }
-    private fun rays(canvas: Canvas, x: Float, y: Float, color: Int) {
+    private fun rays(canvas: Canvas, x: Float, y: Float, color: Int, strength: Float = 1f) {
         val far = 1500f; val n = 40; val box = RectF(x - far, y - far, x + far, y + far)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, 1000f, intArrayOf(faint(color, 210), faint(color, 70)), null, Shader.TileMode.CLAMP) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(x, y, 1000f, intArrayOf(faint(color, (210 * strength).toInt()), faint(color, (70 * strength).toInt())), null, Shader.TileMode.CLAMP) }
         for (i in 0 until n) canvas.drawArc(box, 360f * i / n - 90 - 90f / n, 180f / n, true, paint)
     }
 
@@ -296,7 +296,7 @@ internal class AlbumPainter(private val context: Context) {
                 val dress = Dress.of(group.dress); val span = if (columns == AlbumPages.COLUMNS) group.span else columns
                 val left = MARGIN + group.column * cell; val end = group.column + span; val right = left + span * cell - (if (end < columns) 24 else 0)
                 val panel = RectF(if (group.column == 0) 0f else left - 12, y, if (end >= columns) W else left + span * cell - 12, bottom)
-                woven(canvas, dress.base, panel); if (group.invite.isNotEmpty()) rays(canvas, W / 2, y + 760, dress.rim)
+                woven(canvas, dress.base, panel); if (group.invite.isNotEmpty()) rays(canvas, W / 2, y + 760, dress.rim, .5f)
                 if (group.invite.isNotEmpty()) {
                     val count = letters(title, 150f, dress.accent, Paint.Align.RIGHT); val wide = count.measureText(group.note)
                     canvas.drawText(group.title, MARGIN, y + 170, fit(group.title, letters(title, 122f, dress.text), W - 2 * MARGIN - wide - 40)); canvas.drawText(group.note, W - MARGIN, y + 176, count)

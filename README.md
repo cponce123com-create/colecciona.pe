@@ -34,7 +34,10 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Escáner** | Contar monedas una por una o varias en una foto | En prueba |
 | **Tus fotos** | Se enderezan y se igualan de luz solas; si una salió borrosa se usa la del catálogo | Disponible |
 | **Monedas de plata** | No circulan, así que vienen ocultas; se activan en Ajustes | Disponible |
+| **Totales** | Diseños, cantidad de monedas y peso total de la colección | Disponible |
 | **Compartir álbum** | Crear imágenes con carátula, catálogo, faltantes y repetidas para canjear | Disponible |
+| **Serie completa** | Celebración con afiche para compartir al completar una serie | Disponible |
+| **Monedas nuevas** | El catálogo se actualiza por internet una vez al día, sin reinstalar | Disponible |
 | **Exportación** | Guardar las cantidades en CSV | Disponible |
 | **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
 | **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
@@ -79,7 +82,7 @@ flowchart LR
 - **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas el rayo («Sumar sola»).
 - **Foto de varias:** reconoce todas las monedas separadas de una foto y te deja revisar la lista antes de confirmar.
 - **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
-- **Privacidad:** el proyecto no declara permiso `INTERNET`.
+- **Privacidad:** el permiso `INTERNET` solo se usa para bajar el catálogo de monedas nuevas; no se envía ningún dato del usuario y se puede apagar en Ajustes.
 
 El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda usar una tela oscura y luz de costado. Las mediciones actuales son sobre fotos simuladas y dos reales: consulta [`docs/AUDITORIA_ESCANER.md`](docs/AUDITORIA_ESCANER.md) y [`experiments/reconocedor`](experiments/reconocedor/README.md). No verifica autenticidad.
 
@@ -95,7 +98,7 @@ Las copias periódicas pueden guardarse en una carpeta elegida por el usuario, l
 | JSON v2 | Cantidades; conserva lectura de copias v1 | Copia y restauración de colección |
 | ZIP | JSON de cantidades y fotos personales | Copia y restauración con fotos |
 
-El respaldo automático del sistema está desactivado (`allowBackup=false`). Antes de desinstalar o cambiar de teléfono, guarda una copia y verifica que el archivo esté accesible.
+La copia del sistema (`allowBackup=true`) incluye cantidades y ajustes, sin fotos; al pasar datos de un teléfono a otro sí van las fotos. Depende de que el usuario tenga activada la copia de Android, así que antes de desinstalar o cambiar de teléfono conviene guardar una copia propia. La app lo recuerda en Inicio cuando hay muchas monedas sin copia.
 
 <a id="arquitectura"></a>
 ## ⌘ Arquitectura
@@ -162,6 +165,17 @@ El APK de depuración se genera en `app/build/outputs/apk/debug/`. Una versión 
 ### Firma de una versión release
 
 El `versionCode` se puede proporcionar con `-PversionCode=NUMERO`. La firma release usa las variables de entorno `COLECCIONA_KEYSTORE` (ruta al almacén), `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`. No incluyas el almacén ni contraseñas en el repositorio. La compilación y el comportamiento de release con R8 requieren verificación antes de publicar.
+
+### Firma de las versiones de prueba
+
+Para que cada APK de GitHub Actions se instale encima del anterior, el repositorio necesita un secreto llamado `CLAVE_APP` con el texto `contraseña:almacén PKCS12 en base64` (alias `colecciona`). Sin él, el APK se firma con una llave distinta en cada compilación y hay que desinstalar. **La clave no se puede recuperar si se pierde.**
+
+### Publicar una moneda nueva
+
+1. Agrega la moneda en `app/src/main/assets/novedades/novedades.json` y sube el número de `version`.
+2. Si tienes imagen, ponla en la misma carpeta como `<id>.webp` e indica `"image": {"file": "...", "sha256": "..."}`. Sin imagen se muestra una moneda dibujada con su nombre.
+3. Si el reconocedor ya aprendió la moneda, publica el modelo igual, con `"model": {"file": "....bin", "sha256": "..."}`.
+4. Al unir el cambio en `main`, los teléfonos lo reciben en su siguiente revisión diaria.
 
 ### Pruebas y evaluación
 
