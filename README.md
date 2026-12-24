@@ -79,7 +79,7 @@ flowchart LR
     F --> E
 ```
 
-- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas el rayo («Sumar sola»).
+- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas «Suma sola».
 - **Foto de varias:** reconoce todas las monedas separadas de una foto y te deja revisar la lista antes de confirmar.
 - **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
 - **Privacidad:** el permiso `INTERNET` solo se usa para bajar el catálogo de monedas nuevas; no se envía ningún dato del usuario y se puede apagar en Ajustes.
