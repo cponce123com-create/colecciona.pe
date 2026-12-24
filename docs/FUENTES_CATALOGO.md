@@ -106,3 +106,5 @@ La Revista Moneda 196 documenta especificaciones y emisión máxima por moneda d
 Las hojas de «Compartir mi álbum» usan las fotos del usuario cuando salieron nítidas y, si no, estas imágenes de referencia. Quien publique la app debe tener resuelto el permiso de uso de esas imágenes.
 
 Letras: Gabarito e Instrument Sans, licencia SIL OFL 1.1 (texto en `app/src/main/assets/licencias`).
+
+Cultura Lima (`cer-06`) se publica en `novedades.json`. Sus datos vienen de la Circular 0033-2026-BCRP y de la nota de Gestión sobre la sexta moneda de la serie. Aún no tiene imagen propia ni está en el reconocedor.

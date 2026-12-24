@@ -73,6 +73,8 @@ class PeriodicBackupWorker(context: Context, parameters: WorkerParameters) : Cor
     }
 }
 
+internal fun hasAutoBackup(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("folder", null) != null
+
 /** Interruptor de la copia automática. Al encenderlo pide la carpeta donde se guardará. */
 @Composable
 internal fun AutoBackupRow(onMessage: (String) -> Unit) {

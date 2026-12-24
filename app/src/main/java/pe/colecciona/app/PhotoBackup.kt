@@ -43,7 +43,7 @@ internal object PhotoBackup {
                     val filename = name.removePrefix("photos/")
                     require(isManifest || (name == "photos/$filename" && photoName.matches(filename))) { "Ruta ZIP inválida" }
                     if (!isManifest) {
-                        require(files.size < MAX_PHOTOS && Catalog.coins.any { it.id == filename.substringBefore('_') }) { "Foto desconocida" }
+                        require(files.size < MAX_PHOTOS && BackupFormat.validId.matches(filename.substringBefore('_'))) { "Foto desconocida" }
                     }
                     val target = File(directory, if (isManifest) "collection.json" else filename)
                     var size = 0L

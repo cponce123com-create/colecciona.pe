@@ -61,7 +61,7 @@ internal object CoinArt {
     fun reference(context: Context, coinId: String, face: Face = Face.DRAWING, small: Boolean = false): Bitmap? {
         val pack = packed(context, face)
         val name = if (face == Face.SHIELD && coinId !in pack) "escudo" else coinId
-        val data = pack[name] ?: return null
+        val data = pack[name] ?: CatalogUpdates.image(context, coinId) ?: return decode("$face:$name:$small", small) { CoinBlank.draw(Catalog.find(coinId)?.name.orEmpty(), if (small) 240 else 480) }
         return decode("$face:$name:$small", small) { BitmapFactory.decodeByteArray(data, 0, data.size, it) }
     }
 
@@ -77,6 +77,10 @@ internal object CoinArt {
 
     fun load(context: Context, coinId: String, small: Boolean = false, preferOwn: Boolean = AppSettings.ownPhotos): Bitmap? =
         (if (preferOwn) runCatching { own(context, coinId, small) }.getOrNull() else null) ?: reference(context, coinId, small = small)
+
+    /** Falta la imagen oficial: se muestra una moneda dibujada con su nombre. */
+    fun isBlank(context: Context, coinId: String): Boolean = coinId !in packed(context, Face.DRAWING) && CatalogUpdates.image(context, coinId) == null
+    fun forget() { images.evictAll(); changes.value += 1 }
 
     /** Lo que ya está en memoria, para no parpadear al volver a una pantalla. */
     fun remembered(coinId: String, small: Boolean): Bitmap? = images.get("${Face.DRAWING}:$coinId:$small")
@@ -104,7 +108,8 @@ internal object CoinArt {
         val half = minOf(gray.width, gray.height) / 2f
         val circles = listOf(CoinCircle(gray.width / 2f, gray.height / 2f, half, 0f)) + CircleFinder.find(gray, minRadius = .25f, maxRadius = .46f, limit = 1, side = 240)
         val model = CoinScanner.catalogModel(context)
-        val place = circles.mapNotNull { model.place(gray, it, id) }.maxByOrNull { it.share } ?: return false
+        // Una moneda recién salida quizá no esté en el modelo: su foto se muestra como se tomó.
+        val place = if (id !in model.coinIds) CoinClassifier.Placement(circles.last(), ReliefDescriptor.Pose(0f), 1f) else circles.mapNotNull { model.place(gray, it, id) }.maxByOrNull { it.share } ?: return false
         if (place.share < MIN_SHARE) return false
         val art = CoinTone.render(gray, place, Catalog.isSilver(id))
         if (art.detail < MIN_DETAIL) return false

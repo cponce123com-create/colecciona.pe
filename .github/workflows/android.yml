@@ -3,6 +3,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -13,7 +14,33 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew testDebugUnitTest assembleDebug
+      # Con la clave guardada en GitHub, cada versión se instala encima de la anterior sin perder la colección.
+      - name: Preparar la firma
+        env:
+          CLAVE_APP: ${{ secrets.CLAVE_APP }}
+        run: |
+          if [ -z "$CLAVE_APP" ]; then
+            echo "::warning::Falta el secreto CLAVE_APP: este APK no podrá actualizar a otro."
+            pase=$(openssl rand -hex 16); keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/pasajera.p12" -alias colecciona -keyalg RSA -keysize 2048 -validity 365 -storepass "$pase" -dname "CN=Pasajera"
+            CLAVE_APP="$pase:$(base64 -w0 "$RUNNER_TEMP/pasajera.p12")"
+          fi
+          clave=$(printf %s "$CLAVE_APP" | tr -d '[:space:]')
+          echo "::add-mask::${clave%%:*}"
+          printf %s "${clave#*:}" | base64 -d > "$RUNNER_TEMP/firma.p12"
+          echo "COLECCIONA_DEBUG_KEYSTORE=$RUNNER_TEMP/firma.p12" >> "$GITHUB_ENV"
+          echo "COLECCIONA_DEBUG_PASSWORD=${clave%%:*}" >> "$GITHUB_ENV"
+      # El Android simulado de las pruebas pesa bastante y su descarga falla a veces: se guarda y, si falla, se reintenta.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1-sdk28-34
+      - run: |
+          compilar() { ./gradlew testDebugUnitTest assembleDebug -PversionCode=${{ github.run_number }} 2>&1 | tee registro.txt; return ${PIPESTATUS[0]}; }
+          compilar && exit 0
+          grep -q MavenArtifactFetcher registro.txt || exit 1
+          sleep 30; compilar
+      - name: Mostrar con qué clave quedó firmado
+        run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner verify --print-certs app/build/outputs/apk/debug/*.apk
       - name: Mostrar capturas en el registro
         if: always() && contains(github.event.head_commit.message, '[capturas]')
         run: for f in app/build/capturas/*.jpg; do echo "@@$(basename "$f")"; base64 -w 4000 "$f"; done; echo "@@fin"

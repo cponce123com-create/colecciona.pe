@@ -42,8 +42,7 @@ interface CollectionDao {
     suspend fun clear()
     @Transaction
     suspend fun restore(counts: List<CollectionCount>) {
-        val known = Catalog.coins.map { it.id }.toSet()
-        require(counts.map { it.coinId }.toSet().size == counts.size && counts.all { it.coinId in known && it.quantity in 0..1_000_000 })
+        require(counts.map { it.coinId }.toSet().size == counts.size && counts.all { BackupFormat.validId.matches(it.coinId) && it.quantity in 0..1_000_000 })
         clear(); putAll(counts)
     }
     @Query("SELECT operationId FROM restore_commit WHERE slot = 1")

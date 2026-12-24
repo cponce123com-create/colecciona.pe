@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Tune
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -148,11 +152,11 @@ internal fun RidgeRing(coins: List<Coin>, owned: (Coin) -> Boolean, lit: () -> I
 }
 
 @Composable
-internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, onFilmEnd: () -> Unit, onReplay: () -> Unit, onSettings: () -> Unit, onShare: () -> Unit, onOpen: (Coin) -> Unit, onSeries: (String) -> Unit, onFilter: (AlbumFilter) -> Unit) {
+internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, remindCopy: Boolean, onSaveCopy: () -> Unit, onFilmEnd: () -> Unit, onReplay: () -> Unit, onSettings: () -> Unit, onShare: () -> Unit, onOpen: (Coin) -> Unit, onSeries: (String) -> Unit, onFilter: (AlbumFilter) -> Unit) {
     val context = LocalContext.current
     val coins = Catalog.shown(AppSettings.silver)
-    val owned = coins.count { (counts[it.id] ?: 0) > 0 }
-    val spare = coins.sumOf { ((counts[it.id] ?: 0) - 1).coerceAtLeast(0) }
+    val facts by produceState<Map<String, CoinSpecs>>(emptyMap()) { value = withContext(Dispatchers.IO) { CoinFacts.all(context) } }
+    val totals = remember(counts, coins, facts) { Totals.of(counts, AppSettings.silver, facts) }
     val pile = remember { CoinPile() }
     var lit by remember { mutableIntStateOf(if (playFilm) 0 else Int.MAX_VALUE) }
     var heroId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -193,7 +197,7 @@ internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, onFilmEnd: 
     val ui by animateFloatAsState(if (playFilm) 0f else 1f, tween(650, easing = settle), label = "interfaz")
     val hero = Catalog.find(heroId)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tall = maxHeight; val ring: Dp = minOf(maxWidth - 44.dp, tall * .41f, 400.dp)
+        val tall = maxHeight; val ring: Dp = minOf(maxWidth - 44.dp, tall * .375f, 400.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !playFilm).padding(bottom = 128.dp)) {
             Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.graphicsLayer {
@@ -219,13 +223,18 @@ internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, onFilmEnd: 
                     Text(hero?.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     Text(hero?.let { placeAndYear(it) }.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Tone.Soft)
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("$owned", style = MaterialTheme.typography.displayLarge)
-                    Text("de ${coins.size}\ndiseños", Modifier.padding(start = 9.dp, top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = Tone.Soft)
-                    Spacer(Modifier.weight(1f))
-                    Count(CoinIcons.Stack, spare, "$spare repetidas") { onFilter(AlbumFilter.SPARE) }
-                    Spacer(Modifier.width(8.dp))
-                    Count(CoinIcons.Gap, coins.size - owned, "Te faltan ${coins.size - owned}") { onFilter(AlbumFilter.MISSING) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp), Arrangement.SpaceBetween) {
+                    BigNumber(totals.owned, "de ${totals.designs}\ndiseños")
+                    BigNumber(totals.coins, (if (totals.coins == 1) "moneda" else "monedas") + "\n" + Totals.weightText(totals.grams))
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp), Arrangement.spacedBy(10.dp)) {
+                    Count(CoinIcons.Stack, totals.spare, if (totals.spare == 1) "repetida" else "repetidas", Modifier.weight(1f)) { onFilter(AlbumFilter.SPARE) }
+                    Count(CoinIcons.Gap, totals.missing, "me faltan", Modifier.weight(1f)) { onFilter(AlbumFilter.MISSING) }
+                }
+                if (remindCopy) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp).background(Tone.Ridge, RoundedCornerShape(24.dp)).padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (AppSettings.savedCoins < 0) "Tus ${totals.coins} monedas no tienen copia." else "Sumaste ${totals.coins - AppSettings.savedCoins} desde tu última copia.", Modifier.weight(1f).padding(end = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                    Choice("Guardar", true, onClick = onSaveCopy)
+                    RoundIcon(Icons.Default.Close, "Recordar después", size = 42.dp, glyph = 20.dp, tint = Tone.Soft) { AppSettings.remindLater(System.currentTimeMillis()) }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                     Catalog.shownSeries(AppSettings.silver).forEach { series ->
@@ -255,10 +264,20 @@ private val NoClip = object : androidx.compose.ui.graphics.Shape {
 }
 
 @Composable
-private fun Count(icon: ImageVector, value: Int, description: String, onClick: () -> Unit) {
-    Row(Modifier.height(52.dp).press(CircleShape, onClick = onClick).background(Tone.Hollow).padding(horizontal = 14.dp).semantics { contentDescription = description }, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Tone.Corn, modifier = Modifier.size(24.dp))
+private fun Count(icon: ImageVector, value: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.height(50.dp).press(CircleShape, onClick = onClick).background(Tone.Hollow).padding(horizontal = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
+        // Con letra grande no cabe todo: se queda el texto, que es lo que se lee.
+        if (LocalDensity.current.fontScale <= 1.15f) Icon(icon, null, tint = Tone.Corn, modifier = Modifier.size(22.dp))
         Text("$value", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Text(label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Tone.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun BigNumber(value: Int, label: String) {
+    Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Text("$value", style = MaterialTheme.typography.displayLarge, fontSize = if (value < 1000) 54.sp else 40.sp, maxLines = 1)
+        Text(label, Modifier.padding(start = 8.dp, top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Tone.Soft)
     }
 }
 
