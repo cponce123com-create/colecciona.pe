@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Size
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -30,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,7 +69,7 @@ private fun upright(source: Bitmap, degrees: Int): Bitmap =
  * una moneda a la vez dentro de la guía y la cuenta con un toque o automáticamente.
  */
 @Composable
-internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onCapture: (Bitmap) -> Unit) {
+internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onSwitchMode: () -> Unit, onCapture: (Bitmap) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -99,7 +101,11 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
     var maxZoom by remember { mutableFloatStateOf(1f) }
-    val previewView = remember { PreviewView(context).apply { scaleType = if (captureMode) PreviewView.ScaleType.FIT_CENTER else PreviewView.ScaleType.FILL_CENTER } }
+    val previewView = remember { PreviewView(context).apply {
+        // Con SurfaceView la imagen se sale de su recuadro y tapa los botones; TextureView sí respeta el recorte.
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        scaleType = if (captureMode) PreviewView.ScaleType.FIT_CENTER else PreviewView.ScaleType.FILL_CENTER
+    } }
     val executor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(executor) { onDispose { executor.shutdown() } }
 
@@ -214,16 +220,18 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         }
     }
 
+    BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("‹ Volver") }
-            Text(if (captureMode) "Foto de varias monedas" else "Conteo rápido", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = onSwitchMode) { Text(if (captureMode) "Conteo rápido" else "Foto de varias") }
         }
-        if (captureMode) Text("Sepáralas un poco, con el dibujo hacia arriba y sobre una tela oscura.", style = MaterialTheme.typography.bodySmall)
+        if (captureMode) Text("Pon varias monedas, sepáralas un poco, con el dibujo hacia arriba y sobre una tela oscura.", style = MaterialTheme.typography.bodySmall)
         if (!granted) Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val found = shown?.found
-        if (granted) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        if (granted) Box(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             if (!captureMode) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val color = when (found?.verdict) { CoinVerdict.SURE -> GOOD; CoinVerdict.DOUBTFUL, CoinVerdict.SHIELD -> MAYBE; else -> Color.White.copy(alpha = .9f) }

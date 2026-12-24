@@ -99,7 +99,8 @@ fun ScanScreen(dao: CollectionDao) {
     var saving by remember { mutableStateOf(false) }
     var analyzing by remember { mutableStateOf(false) }
     if (live) {
-        LiveCoinScanner(dao, captureMode, onClose = { live = false; silver = options.silver }, onCapture = { photo -> state.open(photo); live = false })
+        // Cada modo usa la cámara de forma distinta: al cambiar se vuelve a crear la pantalla.
+        key(captureMode) { LiveCoinScanner(dao, captureMode, onClose = { live = false; silver = options.silver }, onSwitchMode = { captureMode = !captureMode; silver = options.silver }, onCapture = { photo -> state.open(photo); live = false }) }
         return
     }
     LaunchedEffect(state.bitmap, silver) {
