@@ -39,6 +39,8 @@ jobs:
           compilar && exit 0
           grep -q MavenArtifactFetcher registro.txt || exit 1
           sleep 30; compilar
+      - name: Mostrar con qué clave quedó firmado
+        run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner verify --print-certs app/build/outputs/apk/debug/*.apk
       - name: Mostrar capturas en el registro
         if: always() && contains(github.event.head_commit.message, '[capturas]')
         run: for f in app/build/capturas/*.jpg; do echo "@@$(basename "$f")"; base64 -w 4000 "$f"; done; echo "@@fin"
