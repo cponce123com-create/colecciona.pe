@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -121,7 +122,7 @@ internal object CatalogUpdates {
                 File(fresh, LIST).writeBytes(bytes)
                 folder(context).deleteRecursively(); check(fresh.renameTo(folder(context))) { "No se pudo guardar" }
                 downloaded = true; install(news); CoinArt.forget()
-                Result.Arrived(Catalog.coins.filter { it.id !in before }.map { it.name }).also { withContext(Dispatchers.Main) { notice = newsText(it); edition++ } }
+                Result.Arrived(Catalog.coins.filter { it.id !in before }.map { it.name }).also { Snapshot.withMutableSnapshot { notice = newsText(it); edition++ } }
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) { Result.NoConnection }
         }
