@@ -76,7 +76,7 @@ flowchart LR
     F --> E
 ```
 
-- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas «Sumar sola».
+- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas el rayo («Sumar sola»).
 - **Foto de varias:** reconoce todas las monedas separadas de una foto y te deja revisar la lista antes de confirmar.
 - **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
 - **Privacidad:** el proyecto no declara permiso `INTERNET`.
@@ -85,7 +85,7 @@ El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda u
 
 ## ▣ Tu colección y tus respaldos
 
-Los conteos y fotos personales se guardan localmente. En Perfil puedes exportar un CSV o crear una copia JSON de cantidades. También existe una copia ZIP opcional con fotos: al restaurarla se reemplazan las cantidades y se añaden las fotos sin borrar las existentes, después de solicitar confirmación.
+Los conteos y fotos personales se guardan localmente. En Ajustes puedes guardar una lista CSV o una copia ZIP con cantidades y fotos, y encender una copia automática JSON de cantidades. «Recuperar» acepta ambas copias: al restaurarla se reemplazan las cantidades y se añaden las fotos sin borrar las existentes, después de solicitar confirmación.
 
 Las copias periódicas pueden guardarse en una carpeta elegida por el usuario, local o de un proveedor de documentos. Su programación depende de Android y una carpeta de nube depende del proveedor para completar la subida. **Esto no es sincronización automática entre dispositivos.**
 
