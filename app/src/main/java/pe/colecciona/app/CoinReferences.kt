@@ -27,11 +27,12 @@ internal object CoinReferences {
     }
     fun files(context: Context): List<File> = index(context).values.flatten()
     fun coinId(file: File) = file.name.substringBefore('_')
-    fun first(context: Context, coinId: String): File? {
-        val files = index(context)[coinId].orEmpty()
+    /** Fotos de un diseño: primero la elegida como principal y luego de la más nueva a la más antigua. */
+    fun ordered(context: Context, coinId: String): List<File> {
         val name = context.getSharedPreferences("reference-photos", Context.MODE_PRIVATE).getString(coinId, null)
-        return files.firstOrNull { it.name == name } ?: files.maxByOrNull { it.lastModified() }
+        return index(context)[coinId].orEmpty().sortedWith(compareByDescending<File> { it.name == name }.thenByDescending { it.lastModified() })
     }
+    fun first(context: Context, coinId: String): File? = ordered(context, coinId).firstOrNull()
     fun setPrimary(context: Context, file: File): Boolean {
         if (files(context).none { it == file }) return false
         context.getSharedPreferences("reference-photos", Context.MODE_PRIVATE).edit().putString(coinId(file), file.name).apply()

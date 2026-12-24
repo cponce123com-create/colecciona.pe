@@ -33,6 +33,9 @@ internal object CoinScanner {
         }
     }
 
+    /** Modelo tal como viene en la app; basta para enderezar una foto ya identificada. */
+    fun catalogModel(context: Context): CoinClassifier = baseModel(context)
+
     /** Modelo incluido, ajustado con las fotos que el usuario confirmó. */
     fun classifier(context: Context): CoinClassifier {
         val revision = CoinReferences.revision.value
@@ -124,7 +127,6 @@ internal class ScanOptions(context: Context) {
     private val store = context.applicationContext.getSharedPreferences("scan-options", Context.MODE_PRIVATE)
     var auto: Boolean get() = store.getBoolean("auto", false); set(value) = store.edit().putBoolean("auto", value).apply()
     var voice: Boolean get() = store.getBoolean("voice", true); set(value) = store.edit().putBoolean("voice", value).apply()
-    var silver: Boolean get() = store.getBoolean("silver", false); set(value) = store.edit().putBoolean("silver", value).apply()
 }
 
 /** Dice en voz alta el nombre de la moneda con el motor de voz del teléfono, si existe. */

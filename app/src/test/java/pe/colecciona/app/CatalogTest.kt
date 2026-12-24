@@ -30,6 +30,12 @@ class CatalogTest {
         assertTrue(additions.all { Catalog.isSilver(it) && Catalog.sourceOf(it).contains("Circulares") && !Catalog.issueDate(it).contains("verificar") })
         assertEquals("4 de julio de 2018", Catalog.issueDate(additions.single { it.id == "pla-10" }))
     }
+    @Test fun silverCoinsAreOptional() {
+        assertEquals(57, Catalog.shown(false).size); assertEquals(76, Catalog.shown(true).size)
+        assertTrue(Catalog.shown(false).none { Catalog.isSilver(it) })
+        assertEquals(listOf("rop", "rec", "fau", "con", "muj", "cer", "esp"), Catalog.shownSeries(false).map { it.id })
+        assertEquals(Catalog.seriesList, Catalog.shownSeries(true))
+    }
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
         assertEquals(76, Catalog.coins.size)
         assertEquals(listOf(26, 3, 10, 9, 3, 5, 1, 9, 10), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })

@@ -106,7 +106,14 @@ object Catalog {
         "con-01" -> "9 de octubre de 2020"; "con-02" -> "19 de mayo de 2021"; "con-03" -> "10 de noviembre de 2021"; "con-04" -> "4 de mayo de 2022"; "con-05", "con-06" -> "21 de diciembre de 2022"; "con-07" -> "10 de mayo de 2023"; "con-08" -> "19 de septiembre de 2023"; "con-09" -> "13 de diciembre de 2023"; "pla-01" -> "9 de marzo de 2022"; "pla-02" -> "18 de septiembre de 2024"; "pla-03" -> "14 de agosto de 2025"; "pla-04" -> "16 de octubre de 2025"; "pla-05" -> "16 de diciembre de 2025"; "pla-06" -> "30 de abril de 2026"; else -> if (coin.year > 0) "${coin.year} · fecha exacta por verificar" else "Fecha por verificar"
     }
     fun progressDenominator(series: Series, included: Int): Int = maxOf(series.expected ?: included, included)
-    fun isSilver(coin: Coin): Boolean = coin.id.startsWith("bic-") || coin.id.startsWith("pla-")
+    fun isSilver(coinId: String): Boolean = coinId.startsWith("bic-") || coinId.startsWith("pla-")
+    fun isSilver(coin: Coin): Boolean = isSilver(coin.id)
+    private val common = coins.filterNot { isSilver(it.id) }
+    /** Lo que ve el usuario: las de plata solo aparecen si las activó. */
+    fun shown(silver: Boolean): List<Coin> = if (silver) coins else common
+    fun shownSeries(silver: Boolean): List<Series> = seriesList.filter { series -> shown(silver).any { seriesOf(it).id == series.id } }
+    private val byId = coins.associateBy { it.id }
+    fun find(coinId: String?): Coin? = byId[coinId]
     fun sourceOf(coin: Coin): String = when (coin.id) {
         "esp-01" -> "https://busquedas.elperuano.pe/dispositivo/NL/1276388-1"
         "fau-01" -> "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2017/nota-informativa-2017-07-19.pdf"

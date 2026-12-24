@@ -26,6 +26,7 @@ data class RestoreCommit(@PrimaryKey val slot: Int = 1, val operationId: String)
 @Dao
 interface CollectionDao {
     @Query("SELECT * FROM collection_counts") fun observeCounts(): Flow<List<CollectionCount>>
+    @Query("SELECT * FROM collection_counts") suspend fun snapshot(): List<CollectionCount>
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun ensureExists(count: CollectionCount): Long
     @Query("UPDATE collection_counts SET quantity = quantity + 1 WHERE coinId = :id AND quantity < 1000000")

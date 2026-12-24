@@ -64,6 +64,30 @@ class CoinVisionTest {
         }
     }
 
+    /** Las fotos del usuario se muestran derechas aunque las haya tomado giradas. */
+    @Test fun straightensAPhotoTakenAtAnyAngle() {
+        val source = photo("suri")
+        fun straight(degrees: Int): CoinTone.Result {
+            val a = Math.toRadians(degrees.toDouble())
+            val image = GrayImage(260, 260, ByteArray(260 * 260) { i ->
+                val x = i % 260 - 130; val y = i / 260 - 130
+                val sx = (130 + x * cos(a) - y * sin(a)).toInt().coerceIn(0, 259); val sy = (130 + x * sin(a) + y * cos(a)).toInt().coerceIn(0, 259)
+                source.pixels[sy * 260 + sx]
+            })
+            val place = model.place(image, CircleFinder.find(image, minRadius = .28f, limit = 1, side = 240).single(), "fau-07")!!
+            assertTrue(place.share > .5f)
+            return CoinTone.render(image, place, silver = false, side = 160)
+        }
+        fun light(r: CoinTone.Result) = (0 until 160 * 160).filter { hypot(it % 160 - 79.5, it / 160 - 79.5) < 62 }.map { (r.pixels[it] shr 16 and 255).toDouble() }
+        val first = light(straight(0))
+        for (degrees in listOf(70, 200)) {
+            val other = light(straight(degrees)); val a = first.average(); val b = other.average()
+            val likeness = first.indices.sumOf { (first[it] - a) * (other[it] - b) } / Math.sqrt(first.sumOf { (it - a) * (it - a) } * other.sumOf { (it - b) * (it - b) })
+            assertTrue(likeness > .7)
+        }
+        val corner = straight(0).pixels[0]; assertEquals(0, corner ushr 24)
+    }
+
     /** Imita el desgaste sobre la foto real: borra el detalle y deja la silueta. */
     private fun worn(image: GrayImage, radius: Int) = GrayImage(image.width, image.height, ByteArray(image.pixels.size) { i ->
         val around = ArrayList<Int>()

@@ -671,6 +671,16 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
         return CoinClassifier(ids, dims, mean, projection, updated, points, net, remembered)
     }
 
+    /** Cómo está puesta una moneda ya identificada; [share] es cuánto la reconoce la red en esa postura. */
+    class Placement(val circle: CoinCircle, val pose: ReliefDescriptor.Pose, val share: Float)
+
+    /** Busca el giro con el que el dibujo de [coinId] queda derecho. */
+    fun place(image: GrayImage, circle: CoinCircle, coinId: String): Placement? {
+        val index = ids.indexOf(coinId); if (index < 0) return null
+        val look = sweep(image, circle, ids.indices.toList().toIntArray(), keep = 1) { it[index] }.single()
+        return Placement(circle, look.pose, look.share[index])
+    }
+
     val coinIds: List<String> get() = ids.filter { it != SHIELD }
 
     companion object {
@@ -796,4 +806,54 @@ internal class LiveCounter(private val frames: Int = 3, private val gap: Int = 3
     /** Evita volver a contar una pieza que se sumó con un botón mientras sigue a la vista. */
     fun markCounted(coinId: String) { counted = coinId; empty = 0 }
     fun reset() { candidate = null; streak = 0; empty = 0; counted = null }
+}
+
+/**
+ * Convierte la foto de una moneda en una imagen pareja: derecha, con la misma luz y el mismo tono de metal
+ * que las demás. Solo hace cuentas, sin Android, para poder probarla.
+ */
+internal object CoinTone {
+    /** [pixels] en ARGB, con el fondo transparente. [detail] baja cuando la foto salió movida o desenfocada. */
+    class Result(val side: Int, val pixels: IntArray, val detail: Float)
+
+    fun render(g: GrayImage, at: CoinClassifier.Placement, silver: Boolean, side: Int = 480): Result {
+        val w = g.width; val h = g.height; val c = cos(at.pose.rotation); val s = sin(at.pose.rotation); val r = at.circle.radius
+        val n = side * side; val light = FloatArray(n); val inside = FloatArray(n); val radius = FloatArray(n)
+        for (i in 0 until n) {
+            val u = (i % side + .5f) / side * 2 - 1; val v = (i / side + .5f) / side * 2 - 1
+            radius[i] = sqrt(u * u + v * v); if (radius[i] < .955f) inside[i] = 1f
+            // Se recorta un poco el borde: ahí suele colarse el fondo de la foto.
+            val x = (u * .965f - at.pose.dx) / at.pose.scale; val y = (v * .965f - at.pose.dy) / at.pose.scale
+            val fx = (at.circle.x + r * (x * c + y * s) - .5f).coerceIn(0f, w - 1f); val fy = (at.circle.y + r * (-x * s + y * c) - .5f).coerceIn(0f, h - 1f)
+            val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1); val a = fx - x0; val b = fy - y0
+            light[i] = (g.at(y0 * w + x0) * (1 - a) + g.at(y0 * w + x1) * a) * (1 - b) + (g.at(y1 * w + x0) * (1 - a) + g.at(y1 * w + x1) * a) * b
+        }
+        // La luz general de la escena es lo que queda al desenfocar mucho; el relieve es la diferencia.
+        val glow = FloatArray(n) { light[it] * inside[it] }; soften(glow, side, side / 11); val cover = inside.copyOf(); soften(cover, side, side / 11)
+        for (i in 0 until n) glow[i] /= max(cover[i], 1e-3f)
+        val relief = FloatArray(n) { light[it] - glow[it] }
+        var count = 0; var sum = 0f; var square = 0f; var scene = 0f
+        for (i in 0 until n) if (inside[i] > 0f) { count++; sum += relief[i]; square += relief[i] * relief[i]; scene += glow[i] }
+        val spread = sqrt(max(square / count - (sum / count) * (sum / count), 0f)); scene /= count
+        val fine = relief.copyOf(); soften(fine, side, side / 160)
+        var sharp = 0f; for (i in 0 until n) if (radius[i] < .8f) { val d = relief[i] - fine[i]; sharp += d * d }
+        val gain = min(3.4f, 33f / max(spread, 1f)); val green = if (silver) .99f else .955f; val blue = if (silver) .985f else .86f
+        val pixels = IntArray(n) { i ->
+            val alpha = (((.972f - radius[i]) * side / 2 + .5f).coerceIn(0f, 1f) * 255).toInt()
+            val v = (168 + relief[i] * gain + (glow[i] - scene) * .3f + (i / side + i % side - side) * -.033f).coerceIn(8f, 253f)
+            (alpha shl 24) or (v.toInt() shl 16) or ((v * green).toInt() shl 8) or (v * blue).toInt()
+        }
+        return Result(side, pixels, sqrt(sharp / count) / max(spread, 1f))
+    }
+
+    /** Desenfoque rápido: tres promedios seguidos de ancho 2·[reach]+1. */
+    private fun soften(a: FloatArray, n: Int, reach: Int) {
+        val r = max(1, reach); val line = FloatArray(n); val size = 2 * r + 1f
+        fun pass(start: Int, step: Int) {
+            for (i in 0 until n) line[i] = a[start + i * step]
+            var v = 0f; for (i in -r..r) v += line[i.coerceIn(0, n - 1)]
+            for (i in 0 until n) { a[start + i * step] = v / size; v += line[min(i + r + 1, n - 1)] - line[max(i - r, 0)] }
+        }
+        repeat(3) { for (y in 0 until n) pass(y * n, 1); for (x in 0 until n) pass(x, n) }
+    }
 }

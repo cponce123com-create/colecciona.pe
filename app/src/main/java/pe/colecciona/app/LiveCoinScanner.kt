@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.SystemClock
-import android.util.Size
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,20 +23,46 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CenterFocusWeak
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -48,6 +73,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import pe.colecciona.app.ui.theme.Tone
 
 /** Una moneda sumada en esta tanda; [taughtAt] indica que además se guardó su foto para aprender. */
 private class Counted(val coinId: String, val taughtAt: Long?)
@@ -58,8 +87,6 @@ private class LiveFrame(val found: CoinScanner.Found?, val crop: Bitmap?, val si
 /** Tomas que se esperan antes de pedir ayuda al usuario. */
 private const val PATIENCE = 6
 private val HELP = setOf(CoinVerdict.DOUBTFUL, CoinVerdict.UNKNOWN)
-private val GOOD = Color(0xFF6FE3A1)
-private val MAYBE = Color(0xFFFFD66F)
 
 private fun upright(source: Bitmap, degrees: Int): Bitmap =
     if (degrees == 0) source else Bitmap.createBitmap(source, 0, 0, source.width, source.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
@@ -69,7 +96,7 @@ private fun upright(source: Bitmap, degrees: Int): Bitmap =
  * una moneda a la vez dentro de la guía y la cuenta con un toque o automáticamente.
  */
 @Composable
-internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onSwitchMode: () -> Unit, onCapture: (Bitmap) -> Unit) {
+internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onMode: (Boolean) -> Unit, onGallery: () -> Unit, onCapture: (Bitmap) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -77,8 +104,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     val options = remember { ScanOptions(context) }
     var auto by remember { mutableStateOf(options.auto) }
     var voiceOn by remember { mutableStateOf(options.voice) }
-    var silver by remember { mutableStateOf(options.silver) }
-    val silverNow = remember { AtomicBoolean(options.silver) }
+    val silver = AppSettings.silver
     val records by dao.observeCounts().collectAsState(initial = emptyList())
     val owned = remember(records) { records.associate { it.coinId to it.quantity } }
 
@@ -92,6 +118,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var misses by remember { mutableIntStateOf(0) }
     val session = remember { mutableStateListOf<Counted>() }
     val counter = remember { LiveCounter(frames = 2) }
+    val burst = remember { Animatable(1f) }
     val voice = remember { if (captureMode) null else CoinVoice(context) }
     DisposableEffect(voice) { onDispose { voice?.close() } }
 
@@ -116,8 +143,9 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             try {
                 dao.add(id)
                 session.add(Counted(id, if (teach != null) System.currentTimeMillis() else null))
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                message = "Sumada: ${name(id)}. Pon la siguiente."
+                if (AppSettings.vibrate) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                launch { burst.snapTo(0f); burst.animateTo(1f, tween(650)) }
+                message = "${name(id)}: sumada. Pon la siguiente."
                 if (teach != null) withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, id, teach, android.graphics.Rect(0, 0, teach.width, teach.height)) } }
             } catch (_: Exception) { message = "No se pudo sumar la moneda. Inténtalo otra vez."; counter.reset() }
         }
@@ -154,13 +182,13 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     val cameraProvider = future.get(); provider = cameraProvider
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val worker: UseCase = if (captureMode) {
-                        val size = ResolutionStrategy(Size(2048, 1536), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                        val size = ResolutionStrategy(android.util.Size(2048, 1536), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
                         ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build()).build().also { imageCapture = it }
                     } else {
                         var lastTime = 0L; var failures = 0; var samples = 0; var spent = 0L
-                        val evidence = EvidenceAccumulator(); var lastSilver = silverNow.get()
-                        val detail = ResolutionStrategy(Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        val evidence = EvidenceAccumulator(); var lastSilver = silver
+                        val detail = ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
                         ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(detail).build()).build().also { analyzer ->
                             analysis = analyzer
@@ -176,7 +204,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                     val guide = FrameGeometry.guide(if (sideways) raw.height else raw.width, if (sideways) raw.width else raw.height, vw, vh)
                                     val src = FrameGeometry.toRaw(guide, raw.width, raw.height, angle)
                                     val photo = upright(Bitmap.createBitmap(raw, src.left, src.top, src.right - src.left, src.bottom - src.top), angle)
-                                    val withSilver = silverNow.get()
+                                    val withSilver = AppSettings.silver
                                     if (withSilver != lastSilver) { evidence.reset(); lastSilver = withSilver }
                                     val single = CoinScanner.scanOne(model, photo, withSilver)
                                     val joined = evidence.add(single?.ranking)
@@ -221,92 +249,123 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     }
 
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("‹ Volver") }
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onSwitchMode) { Text(if (captureMode) "Conteo rápido" else "Foto de varias") }
-        }
-        if (captureMode) Text("Pon varias monedas, sepáralas un poco, con el dibujo hacia arriba y sobre una tela oscura.", style = MaterialTheme.typography.bodySmall)
-        if (!granted) Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        val found = shown?.found
-        if (granted) Box(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
-            AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-            if (!captureMode) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val color = when (found?.verdict) { CoinVerdict.SURE -> GOOD; CoinVerdict.DOUBTFUL, CoinVerdict.SHIELD -> MAYBE; else -> Color.White.copy(alpha = .9f) }
-                drawCircle(color, radius = minOf(size.width, size.height) * .35f, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(width = (if (found?.verdict == CoinVerdict.SURE) 6 else 3).dp.toPx()))
+    val found = shown?.found
+    val sure = found?.verdict == CoinVerdict.SURE
+    val closing by animateFloatAsState(if (sure) 1f else 0f, tween(260), label = "aro")
+    fun setZoom(requested: Float) { boundCamera?.cameraControl?.setZoomRatio(requested.coerceIn(minZoom, maxZoom)) }
+    fun focus() { runCatching {
+        val point = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
+        boundCamera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS).build())
+    } }
+    fun shoot() {
+        val capture = imageCapture ?: return
+        capturing = true; error = null
+        val main = ContextCompat.getMainExecutor(context)
+        capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                val photo = try { upright(image.toBitmap(), image.imageInfo.rotationDegrees) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } finally { image.close() }
+                main.execute { capturing = false; if (photo != null) onCapture(photo) else error = "No se pudo procesar la foto. Inténtalo otra vez." }
+            }
+            override fun onError(exception: ImageCaptureException) { main.execute { capturing = false; error = "No se pudo tomar la foto. Inténtalo otra vez." } }
+        })
+    }
+    fun undo() {
+        val last = session.removeAt(session.lastIndex)
+        scope.launch { try {
+            dao.remove(last.coinId); message = "Se quitó ${name(last.coinId)}."
+            // Si se eligió mal, tampoco debe quedar como ejemplo de ese diseño.
+            if (last.taughtAt != null) withContext(Dispatchers.IO) { CoinReferences.files(context).filter { CoinReferences.coinId(it) == last.coinId && it.lastModified() >= last.taughtAt - 1000 }.forEach { CoinReferences.delete(context, it) } }
+        } catch (_: Exception) { session.add(last); message = "No se pudo deshacer." } }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF1B1716))) {
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            if (granted) AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            else Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Para reconocer tus monedas, la app necesita usar la cámara.", textAlign = TextAlign.Center, color = Tone.Alpaca)
+                MainButton("Permitir cámara", Modifier.padding(top = 20.dp)) { permission.launch(Manifest.permission.CAMERA) }
+            }
+            if (!captureMode && granted) Canvas(Modifier.fillMaxSize()) {
+                val r = minOf(size.width, size.height) * .35f; val middle = Offset(size.width / 2f, size.height / 2f)
+                // Oscurece lo de afuera para que se entienda dónde va la moneda.
+                val around = Path().apply { addRect(Rect(Offset.Zero, size)); addOval(Rect(middle, r)); fillType = PathFillType.EvenOdd }
+                drawPath(around, Color.Black.copy(alpha = .38f))
+                drawCircle(if (found == null) Color.White.copy(alpha = .75f) else Tone.Alpaca, r, middle, style = Stroke(3.dp.toPx()))
+                if (closing > 0f) drawArc(Tone.Corn, -90f, 360f * closing, false, middle - Offset(r, r), Size(2 * r, 2 * r), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+                val b = burst.value
+                if (b < 1f) for (k in 0 until 40) { val a = 2 * PI.toFloat() * k / 40; val d = Offset(cos(a), sin(a)); val from = r * (1.05f + .22f * b); drawLine(Tone.Corn.copy(alpha = 1 - b), middle + d * from, middle + d * (from + 20.dp.toPx() * (1 - b * .5f)), 6.dp.toPx(), StrokeCap.Round) }
                 // Puntos distintivos que coinciden con el diseño más probable.
                 val check = found?.ranking?.firstOrNull()?.points; val photoSide = shown?.side ?: 0
-                if (check != null && photoSide > 0 && found?.verdict != CoinVerdict.UNKNOWN) {
-                    val guide = minOf(size.width, size.height) * .70f; val left = (size.width - guide) / 2f; val top = (size.height - guide) / 2f
-                    for (i in check.matched.indices) if (check.matched[i]) drawCircle(color, radius = 3.dp.toPx(), center = Offset(left + check.x[i] / photoSide * guide, top + check.y[i] / photoSide * guide))
+                if (check != null && photoSide > 0 && found.verdict != CoinVerdict.UNKNOWN) {
+                    val guide = 2 * r; val left = middle.x - r; val top = middle.y - r
+                    for (i in check.matched.indices) if (check.matched[i]) drawCircle(if (sure) Tone.Corn else Tone.Alpaca, 2.5.dp.toPx(), Offset(left + check.x[i] / photoSide * guide, top + check.y[i] / photoSide * guide))
                 }
             }
-        }
-        if (granted) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            fun setZoom(requested: Float) { boundCamera?.cameraControl?.setZoomRatio(requested.coerceIn(minZoom, maxZoom)) }
-            if (!captureMode) {
-                FilterChip(selected = auto, onClick = { auto = !auto; options.auto = auto; counter.reset() }, label = { Text("Sumar sola") })
-                FilterChip(selected = voiceOn, onClick = { voiceOn = !voiceOn; options.voice = voiceOn }, label = { Text("Voz") })
-                FilterChip(selected = silver, onClick = { silver = !silver; options.silver = silver; silverNow.set(silver); counter.reset() }, label = { Text("Incluir plata") })
-            }
-            FilterChip(selected = zoomRatio >= 1.5f, onClick = { setZoom(if (zoomRatio >= 1.5f) 1f else 2f) }, enabled = boundCamera != null && maxZoom >= 2f, label = { Text("Zoom 2×") })
-            AssistChip(onClick = {
-                runCatching {
-                    val point = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
-                    boundCamera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS).build())
-                }
-            }, enabled = boundCamera != null, label = { Text("Enfocar") })
-        }
-        if (captureMode && granted) {
-            Button(onClick = {
-                val capture = imageCapture ?: return@Button
-                capturing = true; error = null
-                val main = ContextCompat.getMainExecutor(context)
-                capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
-                    override fun onCaptureSuccess(image: ImageProxy) {
-                        val photo = try { upright(image.toBitmap(), image.imageInfo.rotationDegrees) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } finally { image.close() }
-                        main.execute { capturing = false; if (photo != null) onCapture(photo) else error = "No se pudo procesar la foto. Inténtalo otra vez." }
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                RoundIcon(Icons.Default.Close, "Cerrar el escáner", size = 50.dp, color = Color.Black.copy(alpha = .5f), onClick = onClose)
+                Row(Modifier.background(Color.Black.copy(alpha = .5f), CircleShape).padding(4.dp)) {
+                    listOf(false to (CoinIcons.One to "Una por una"), true to (CoinIcons.Many to "Foto de varias")).forEach { (many, look) ->
+                        Box(Modifier.size(64.dp, 42.dp).press(CircleShape) { if (many != captureMode) onMode(many) }.background(if (many == captureMode) Tone.Corn else Color.Transparent).semantics { selected = many == captureMode }, contentAlignment = Alignment.Center) { Icon(look.first, look.second, tint = if (many == captureMode) Tone.Ink else Tone.Alpaca, modifier = Modifier.size(28.dp)) }
                     }
-                    override fun onError(exception: ImageCaptureException) { main.execute { capturing = false; error = "No se pudo tomar la foto. Inténtalo otra vez." } }
-                })
-            }, enabled = imageCapture != null && !capturing, modifier = Modifier.fillMaxWidth()) { Text(if (capturing) "Tomando foto…" else "Tomar foto") }
+                }
+                RoundIcon(Icons.Outlined.PhotoLibrary, "Elegir una foto de la galería", size = 50.dp, glyph = 24.dp, color = Color.Black.copy(alpha = .5f), onClick = onGallery)
+            }
+            if (granted) Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable fun tool(icon: ImageVector, text: String, on: Boolean, enabled: Boolean = true, action: () -> Unit) = RoundIcon(icon, text, size = 46.dp, glyph = 23.dp, color = if (on) Tone.Corn else Color.Black.copy(alpha = .5f), tint = if (on) Tone.Ink else Tone.Alpaca, enabled = enabled, onClick = action)
+                if (!captureMode) {
+                    tool(Icons.Default.Bolt, "Sumar sola", auto) { auto = !auto; options.auto = auto; counter.reset(); message = if (auto) "Suma sola: encendido. Solo pasa las monedas." else "Suma sola: apagado." }
+                    tool(if (voiceOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Decir el nombre", voiceOn) { voiceOn = !voiceOn; options.voice = voiceOn; message = if (voiceOn) "Voz encendida." else "Voz apagada." }
+                }
+                tool(Icons.Default.ZoomIn, "Acercar", zoomRatio >= 1.5f, boundCamera != null && maxZoom >= 2f) { setZoom(if (zoomRatio >= 1.5f) 1f else 2f) }
+                tool(Icons.Default.CenterFocusWeak, "Enfocar", false, boundCamera != null) { focus() }
+            }
         }
         // Alto fijo: la cámara no cambia de tamaño mientras aparecen y desaparecen resultados.
-        if (!captureMode && granted) Column(Modifier.fillMaxWidth().height(148.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when {
-                !ready -> Text("Preparando el reconocedor…")
-                found == null -> Text(message ?: "Pon una moneda dentro del círculo, con el dibujo hacia arriba.")
-                found.verdict == CoinVerdict.SURE -> {
-                    val id = found.sureId!!; val quantity = owned[id] ?: 0
-                    Text(name(id), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
-                    val hits = found.ranking.first().points?.hits
-                    Text((if (quantity == 0) "Te falta en la colección" else "Tienes $quantity") + if (hits != null) " · $hits puntos coinciden" else "", style = MaterialTheme.typography.bodyMedium)
-                    if (auto) Text(message ?: "Mantenla quieta…", style = MaterialTheme.typography.bodySmall)
-                    else Button(onClick = { add(id) }, modifier = Modifier.fillMaxWidth()) { Text("Sumar 1") }
-                }
-                found.verdict == CoinVerdict.SHIELD -> Text("Esta es la cara del escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
-                found.verdict in HELP && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando… mantenla quieta.", style = MaterialTheme.typography.titleMedium)
-                else -> {
-                    Text(if (found.verdict == CoinVerdict.UNKNOWN) "No la reconozco. Si es una de estas, tócala y la recordaré:" else "No estoy seguro. Toca la que sea y la recordaré:", style = MaterialTheme.typography.titleSmall)
-                    val crop = shown?.crop
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        found.options.forEach { coin -> OutlinedButton(onClick = { shown = null; add(coin.id, crop) }) { Text(coin.name) } }
+        Column(Modifier.fillMaxWidth().background(Tone.Cloth).navigationBarsPadding().height(if (captureMode) 132.dp else 188.dp).padding(horizontal = 24.dp, vertical = 14.dp)) {
+            if (captureMode) {
+                Text(error ?: "Sepáralas un poco, con el dibujo hacia arriba, sobre una tela oscura.", style = MaterialTheme.typography.bodyMedium, color = if (error != null) Tone.Alert else Tone.Soft, maxLines = 2)
+                Spacer(Modifier.weight(1f))
+                MainButton(if (capturing) "Tomando foto…" else "Tomar foto", Modifier.fillMaxWidth(), enabled = imageCapture != null && !capturing, icon = Icons.Default.CameraAlt) { shoot() }
+                return@Column
+            }
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                when {
+                    error != null -> Text(error.orEmpty(), color = Tone.Alert)
+                    !ready && granted -> Text("Preparando el reconocedor…", style = MaterialTheme.typography.titleMedium)
+                    found == null -> Text(message ?: "Pon una moneda en el círculo, con el dibujo hacia arriba.", style = MaterialTheme.typography.titleMedium)
+                    sure -> {
+                        val id = found.sureId!!; val quantity = owned[id] ?: 0
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                                Text(name(id), style = MaterialTheme.typography.headlineSmall, maxLines = 2)
+                                Text(if (quantity == 0) "Nueva: te faltaba" else if (quantity == 1) "Ya tienes 1" else "Ya tienes $quantity", color = if (quantity == 0) Tone.Corn else Tone.Soft)
+                                if (auto) Text(message ?: "Mantenla quieta…", style = MaterialTheme.typography.bodySmall, color = Tone.Soft, maxLines = 1)
+                            }
+                            if (!auto) RoundIcon(CoinIcons.Plus, "Sumar ${name(id)}", size = 72.dp, glyph = 32.dp, color = Tone.Corn, tint = Tone.Ink, shape = Octagon) { add(id) }
+                        }
+                    }
+                    found.verdict == CoinVerdict.SHIELD -> Text("Este es el escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
+                    found.verdict in HELP && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando, mantenla quieta…", style = MaterialTheme.typography.titleMedium)
+                    else -> {
+                        Text(if (found.verdict == CoinVerdict.UNKNOWN) "No la reconozco. ¿Es alguna de estas?" else "No estoy seguro. ¿Cuál es?", style = MaterialTheme.typography.titleSmall)
+                        val crop = shown?.crop
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            found.options.forEach { coin ->
+                                Row(Modifier.height(64.dp).press(CircleShape) { shown = null; add(coin.id, crop) }.background(Tone.Hollow).padding(start = 5.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    CoinImage(coin.id, Modifier.size(54.dp), small = true, own = false, described = false)
+                                    Text(coin.name, Modifier.padding(start = 9.dp).widthIn(max = 130.dp), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-        if (!captureMode && session.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Esta tanda: ${session.size} · última: ${name(session.last().coinId)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = {
-                val last = session.removeAt(session.lastIndex)
-                scope.launch { try {
-                    dao.remove(last.coinId); message = "Se quitó ${name(last.coinId)}."
-                    // Si se eligió mal, tampoco debe quedar como ejemplo de ese diseño.
-                    if (last.taughtAt != null) withContext(Dispatchers.IO) { CoinReferences.files(context).filter { CoinReferences.coinId(it) == last.coinId && it.lastModified() >= last.taughtAt - 1000 }.forEach { CoinReferences.delete(context, it) } }
-                } catch (_: Exception) { session.add(last); message = "No se pudo deshacer." } }
-            }) { Text("Deshacer") }
+            Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (session.isEmpty()) return@Row
+                Text("${session.size}", style = MaterialTheme.typography.displayMedium)
+                Text((if (session.size == 1) "sumada" else "sumadas") + "\núltima: ${name(session.last().coinId)}", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = Tone.Soft, maxLines = 2)
+                RoundIcon(Icons.AutoMirrored.Filled.Undo, "Deshacer la última", glyph = 24.dp) { undo() }
+            }
         }
     }
 }
