@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -102,6 +107,7 @@ class ScreensTest {
     @Test fun cameraWithoutPermission() {
         show { Colecciona(base.counts(), Screen.SCAN) }
         shot("09-escaner"); compose.onNodeWithText("Permitir cámara").assertIsDisplayed()
+        compose.onNodeWithText("Varias").performClick(); settle(600); shot("17-escaner-varias"); compose.onNodeWithText("Tomar foto").assertIsDisplayed()
     }
     @Test fun reviewsAPhoto() {
         // Una mesa de prueba armada con las imágenes del catálogo.
@@ -125,6 +131,16 @@ class ScreensTest {
         val sheet = Bitmap.createBitmap(900, 600, Bitmap.Config.ARGB_8888); val paper = Canvas(sheet); paper.drawColor(0xFF5A0F22.toInt())
         listOf("fau-03", "rop-06", "fau-08", "rec-03", "muj-01", "rop-25").forEachIndexed { i, id -> paper.drawBitmap(CoinArt.own(context, id)!!, null, android.graphics.RectF(300f * (i % 3), 300f * (i / 3), 300f * (i % 3) + 300, 300f * (i / 3) + 300), android.graphics.Paint(3)) }
         save(sheet, "11-enderezadas")
+    }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun scannerControls() {
+        assertTrue(ScanOptions(context).torch)
+        var many = false
+        show { Box(Modifier.fillMaxSize().background(Color(0xFF8A8078))) {
+            Box(Modifier.align(Alignment.TopCenter).padding(12.dp)) { ModeSwitch(false) { many = it } }
+            ScanTool(Icons.Default.FlashlightOn, "Linterna", true, Modifier.align(Alignment.BottomStart).padding(12.dp), size = 58.dp) {}
+            Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { listOf("Suma sola", "Voz", "Acercar", "Enfocar").forEach { ScanTool(CoinIcons.Stack, it, it == "Voz") {} } }
+        } }
+        shot("18-controles"); compose.onNodeWithText("Varias").performClick(); assertTrue(many)
     }
     @Test fun liveResults() {
         fun found(verdict: CoinVerdict, vararg ids: String) = CoinScanner.Found(android.graphics.Rect(0, 0, 10, 10), ids.map { CoinCandidate(it, .8f, 1f, .5f) }, verdict)

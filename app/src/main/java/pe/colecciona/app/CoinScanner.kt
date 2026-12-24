@@ -126,6 +126,8 @@ internal object CoinScanner {
 internal class ScanOptions(context: Context) {
     private val store = context.applicationContext.getSharedPreferences("scan-options", Context.MODE_PRIVATE)
     var auto: Boolean get() = store.getBoolean("auto", false); set(value) = store.edit().putBoolean("auto", value).apply()
+    /** Linterna del teléfono mientras el escáner está abierto. */
+    var torch: Boolean get() = store.getBoolean("torch", true); set(value) = store.edit().putBoolean("torch", value).apply()
     var voice: Boolean get() = store.getBoolean("voice", true); set(value) = store.edit().putBoolean("voice", value).apply()
 }
 

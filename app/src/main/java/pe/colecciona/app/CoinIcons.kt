@@ -25,8 +25,6 @@ internal object CoinIcons {
         fun p(t: Double) = "%.2f %.2f".format(java.util.Locale.ROOT, 12 + 9 * Math.cos(t), 12 + 9 * Math.sin(t))
         "M${p(a)}A9 9 0 0 1 ${p(b)}"
     }.toTypedArray(), "M12 8.500v7M8.500 12h7")
-    val One = icon("Una", ring(12f, 12f, 7.5f), width = 2.2f)
-    val Many = icon("Varias", ring(6.2f, 7.6f, 3.9f), ring(17.8f, 7.6f, 3.9f), ring(12f, 16.4f, 3.9f), width = 2.2f)
     val Weight = icon("Peso", "M6 9h12l2.500 11h-17z", ring(12f, 6f, 3f))
     val Width = icon("Diámetro", ring(12f, 12f, 9f), "M6.500 12h11M9 9.500L6.500 12 9 14.500M15 9.500l2.500 2.500-2.500 2.500")
     val Minus = icon("Quitar", "M5 12h14", width = 2.8f)
