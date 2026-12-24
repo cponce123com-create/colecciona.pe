@@ -21,11 +21,16 @@ internal object CoinScanner {
     private const val MODEL = "coin_model.bin"
     private const val PHOTOS_PER_COIN = 5
     @Volatile private var base: CoinClassifier? = null
+    /** Las lecciones solo valen para el modelo con que se calcularon. */
+    @Volatile private var modelTag = ""
     private class Personal(val revision: Long, val classifier: CoinClassifier)
     @Volatile private var personal: Personal? = null
 
     private fun baseModel(context: Context): CoinClassifier = base ?: synchronized(this) {
-        base ?: CoinClassifier.read(context.assets.open(MODEL)).also { base = it }
+        base ?: context.assets.open(MODEL).use { it.readBytes() }.let { bytes ->
+            modelTag = java.util.zip.CRC32().apply { update(bytes) }.value.toString(16)
+            CoinClassifier.read(bytes.inputStream()).also { base = it }
+        }
     }
 
     /** Modelo incluido, ajustado con las fotos que el usuario confirmó. */
@@ -46,7 +51,7 @@ internal object CoinScanner {
     /** Estudiar una foto toma tiempo: el resultado se guarda en caché y se rehace si falta. */
     private fun lesson(context: Context, model: CoinClassifier, file: File): CoinClassifier.Lesson? {
         val id = CoinReferences.coinId(file)
-        val folder = File(context.cacheDir, "coin-lessons-v1").apply { mkdirs() }
+        val folder = File(context.cacheDir, "coin-lessons-$modelTag").apply { mkdirs() }
         val cached = File(folder, "${file.name}.vec")
         runCatching {
             if (cached.isFile) return DataInputStream(cached.inputStream().buffered()).use { data ->
