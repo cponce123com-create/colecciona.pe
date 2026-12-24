@@ -12,6 +12,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -160,7 +163,7 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
             BasicTextField(name, AppSettings::chooseAlbumName, Modifier.fillMaxWidth().height(50.dp).semantics { contentDescription = "Nombre para la carátula" }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tone.Alpaca), cursorBrush = SolidColor(Tone.Corn), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { field ->
                 Box(Modifier.background(Tone.Hollow, CircleShape).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) { if (name.isEmpty()) Text("Tu nombre en la carátula (opcional)", color = Tone.Soft, maxLines = 1); field() }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Catálogo", parts.catalog, idle = Tone.Hollow) { parts = parts.copy(catalog = !parts.catalog) }
                 Choice("Me faltan", parts.missing, idle = Tone.Hollow) { parts = parts.copy(missing = !parts.missing) }
                 Choice("Repetidas", parts.spare, idle = Tone.Hollow) { parts = parts.copy(spare = !parts.spare) }
@@ -169,7 +172,7 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
                 if (AlbumExport.canSave) RoundIcon(Icons.Default.FileDownload, "Guardar en la galería", size = 58.dp, color = Tone.Hollow, enabled = working == null) {
                     make { files -> withContext(Dispatchers.IO) { AlbumExport.save(context, files) }; onMessage("${files.size} imágenes guardadas en tu galería.") }
                 }
-                MainButton(working ?: "Compartir ${pages.size} ${if (pages.size == 1) "imagen" else "imágenes"}", Modifier.weight(1f), enabled = working == null, icon = if (working == null) Icons.Default.Share else null) {
+                MainButton(working ?: if (LocalDensity.current.fontScale > 1.15f) "Compartir" else "Compartir ${pages.size} ${if (pages.size == 1) "imagen" else "imágenes"}", Modifier.weight(1f), enabled = working == null, icon = if (working == null) Icons.Default.Share else null) {
                     make { files -> context.startActivity(AlbumExport.intent(context, files, AlbumPages.text(counts, silver))) }
                 }
             }

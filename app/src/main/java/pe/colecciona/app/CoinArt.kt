@@ -21,7 +21,7 @@ internal object CoinArt {
     enum class Face { DRAWING, SHIELD }
 
     /** Por debajo de esto la foto se ve borrosa; calibrado con 103 fotos reales. */
-    private const val MIN_DETAIL = .30f
+    private const val MIN_DETAIL = .305f
     private const val MIN_SHARE = .5f
     private const val PHOTOS = "coin-art-v1"
 

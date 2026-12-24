@@ -32,6 +32,9 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Colección** | Registrar cantidades, consultar faltantes y repetidas | Disponible en el dispositivo |
 | **Fichas** | Ver imágenes disponibles, historia, datos técnicos y enlaces a fuentes | Disponible; algunos datos están por verificar |
 | **Escáner** | Contar monedas una por una o varias en una foto | En prueba |
+| **Tus fotos** | Se enderezan y se igualan de luz solas; si una salió borrosa se usa la del catálogo | Disponible |
+| **Monedas de plata** | No circulan, así que vienen ocultas; se activan en Ajustes | Disponible |
+| **Compartir álbum** | Crear imágenes con carátula, catálogo, faltantes y repetidas para canjear | Disponible |
 | **Exportación** | Guardar las cantidades en CSV | Disponible |
 | **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
 | **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
@@ -39,7 +42,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 <a id="catalogo"></a>
 ## ◉ Catálogo numismático
 
-El catálogo actual contiene **76 fichas** organizadas en nueve grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
+El catálogo actual contiene **76 fichas** organizadas en nueve grupos: 57 de circulación y 19 de plata, que solo aparecen si se activan. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
 
 | Serie o grupo | Fichas incluidas |
 |:--|--:|

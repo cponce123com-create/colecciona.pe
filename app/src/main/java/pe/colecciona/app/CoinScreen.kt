@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -81,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
@@ -196,7 +198,7 @@ internal fun CoinScreen(coin: Coin, quantity: Int, from: Rect?, onBack: () -> Un
                     Text(coin.name, style = MaterialTheme.typography.displaySmall)
                     val issued = Catalog.issueDate(coin)
                     Text((if (coin.region == "Perú") "" else coin.region + ", ") + (if (issued.contains("verificar")) "${coin.year}" else issued), Modifier.padding(top = 6.dp), color = Tone.Soft)
-                    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         info?.weightG?.let { Fact(CoinIcons.Weight, "Peso", "${comma(it)} g") }
                         info?.diameterMm?.let { Fact(CoinIcons.Width, "Diámetro", "${comma(it)} mm") }
                         info?.mintage?.let { Fact(CoinIcons.Stack, "Monedas emitidas", if (it >= 1_000_000) "${comma(it / 1e6)} millones" else "%,d".format(java.util.Locale.ROOT, it).replace(',', ' ')) }
@@ -209,7 +211,7 @@ internal fun CoinScreen(coin: Coin, quantity: Int, from: Rect?, onBack: () -> Un
                 RoundIcon(CoinIcons.Minus, "Quitar una ${coin.name}", size = 62.dp, color = Tone.Ridge, shape = Octagon, enabled = quantity > 0, onClick = onRemove)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     AnimatedContent(quantity, transitionSpec = { val up = if (targetState > initialState) 1 else -1; slideInVertically { it * up } togetherWith slideOutVertically { -it * up } }, label = "cantidad") { Text("$it", style = MaterialTheme.typography.displayMedium) }
-                    Text(when (quantity) { 0 -> "te falta"; 1 -> "en tu colección"; else -> "en tu colección, ${quantity - 1} para canjear" }, style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
+                    Text(when (quantity) { 0 -> "te falta"; 1 -> "en tu colección"; else -> "${quantity - 1} para canjear" }, style = MaterialTheme.typography.bodySmall, color = Tone.Soft, textAlign = TextAlign.Center)
                 }
                 RoundIcon(CoinIcons.Plus, "Agregar una ${coin.name}", size = 62.dp, color = Tone.Corn, tint = Tone.Ink, shape = Octagon) {
                     onAdd(); if (AppSettings.vibrate) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

@@ -9,12 +9,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,8 +120,7 @@ internal fun AlbumScreen(view: AlbumView, setView: (AlbumView) -> Unit, counts: 
                         SearchField(view.query, "Moneda, región o año", Modifier.weight(1f)) { setView(view.copy(query = it)) }
                         RoundIcon(Icons.Default.Close, "Cerrar búsqueda", size = 46.dp) { searching = false; setView(view.copy(query = "")) }
                     } else {
-                        AlbumFilter.entries.forEach { one -> Choice(one.label, view.filter == one) { setView(view.copy(filter = one, batch = view.batch + 1)) } }
-                        Spacer(Modifier.weight(1f))
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { AlbumFilter.entries.forEach { one -> Choice(one.label, view.filter == one) { setView(view.copy(filter = one, batch = view.batch + 1)) } } }
                         RoundIcon(Icons.Default.Search, "Buscar", size = 46.dp) { searching = true; setView(view.copy(filter = AlbumFilter.ALL)) }
                     }
                 }

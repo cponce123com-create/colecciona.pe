@@ -98,3 +98,11 @@ La Revista Moneda 196 documenta especificaciones y emisión máxima por moneda d
 ## Casa Nacional de Moneda (2015)
 
 `esp-01` es la moneda de alpaca por los 450 años de la Casa Nacional de Moneda. Circula desde el 20 de agosto de 2015, con una emisión de 20 millones, según la [circular 030-2015-BCRP](https://busquedas.elperuano.pe/dispositivo/NL/1276388-1). La imagen es una foto propia del titular del proyecto; solo muestra el reverso.
+
+## Imágenes que muestra la app
+
+`scripts/generate_coin_thumbnails.py` prepara `coin_thumbnails.zip` (dibujo) y `coin_obverses.zip` (escudo) a partir de las imágenes de `res/drawable-nodpi`: recorta la moneda, quita el fondo e iguala luz y tono. No cambia el dibujo. Los diseños sin foto de su otra cara usan un escudo sin año.
+
+Las hojas de «Compartir mi álbum» usan las fotos del usuario cuando salieron nítidas y, si no, estas imágenes de referencia. Quien publique la app debe tener resuelto el permiso de uso de esas imágenes.
+
+Letras: Gabarito e Instrument Sans, licencia SIL OFL 1.1 (texto en `app/src/main/assets/licencias`).
