@@ -32,6 +32,9 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Colección** | Registrar cantidades, consultar faltantes y repetidas | Disponible en el dispositivo |
 | **Fichas** | Ver imágenes disponibles, historia, datos técnicos y enlaces a fuentes | Disponible; algunos datos están por verificar |
 | **Escáner** | Contar monedas una por una o varias en una foto | En prueba |
+| **Tus fotos** | Se enderezan y se igualan de luz solas; si una salió borrosa se usa la del catálogo | Disponible |
+| **Monedas de plata** | No circulan, así que vienen ocultas; se activan en Ajustes | Disponible |
+| **Compartir álbum** | Crear imágenes con carátula, catálogo, faltantes y repetidas para canjear | Disponible |
 | **Exportación** | Guardar las cantidades en CSV | Disponible |
 | **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
 | **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
@@ -39,7 +42,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 <a id="catalogo"></a>
 ## ◉ Catálogo numismático
 
-El catálogo actual contiene **76 fichas** organizadas en nueve grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
+El catálogo actual contiene **76 fichas** organizadas en nueve grupos: 57 de circulación y 19 de plata, que solo aparecen si se activan. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
 
 | Serie o grupo | Fichas incluidas |
 |:--|--:|
@@ -73,7 +76,7 @@ flowchart LR
     F --> E
 ```
 
-- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas «Sumar sola».
+- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas el rayo («Sumar sola»).
 - **Foto de varias:** reconoce todas las monedas separadas de una foto y te deja revisar la lista antes de confirmar.
 - **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
 - **Privacidad:** el proyecto no declara permiso `INTERNET`.
@@ -82,7 +85,7 @@ El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda u
 
 ## ▣ Tu colección y tus respaldos
 
-Los conteos y fotos personales se guardan localmente. En Perfil puedes exportar un CSV o crear una copia JSON de cantidades. También existe una copia ZIP opcional con fotos: al restaurarla se reemplazan las cantidades y se añaden las fotos sin borrar las existentes, después de solicitar confirmación.
+Los conteos y fotos personales se guardan localmente. En Ajustes puedes guardar una lista CSV o una copia ZIP con cantidades y fotos, y encender una copia automática JSON de cantidades. «Recuperar» acepta ambas copias: al restaurarla se reemplazan las cantidades y se añaden las fotos sin borrar las existentes, después de solicitar confirmación.
 
 Las copias periódicas pueden guardarse en una carpeta elegida por el usuario, local o de un proveedor de documentos. Su programación depende de Android y una carpeta de nube depende del proveedor para completar la subida. **Esto no es sincronización automática entre dispositivos.**
 

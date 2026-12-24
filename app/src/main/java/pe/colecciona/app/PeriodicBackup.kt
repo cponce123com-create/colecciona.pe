@@ -5,11 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -71,53 +73,38 @@ class PeriodicBackupWorker(context: Context, parameters: WorkerParameters) : Cor
     }
 }
 
+/** Interruptor de la copia automática. Al encenderlo pide la carpeta donde se guardará. */
 @Composable
-fun PeriodicBackupControls() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+internal fun AutoBackupRow(onMessage: (String) -> Unit) {
+    val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    var enabled by remember { mutableStateOf(prefs.getString("folder", null) != null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var retention by remember { mutableIntStateOf(prefs.getInt("retention", 10).coerceIn(1, 50)) }
-    var storedError by remember { mutableStateOf(prefs.getString("error", null)) }
+    var folder by remember { mutableStateOf(prefs.getString("folder", null)) }
+    var problem by remember { mutableStateOf(prefs.getString("error", null)) }
     DisposableEffect(prefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "error") storedError = prefs.getString("error", null) }
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "error") problem = prefs.getString("error", null) }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val folder = prefs.getString("folder", null)
-    val permissionMissing = folder != null && context.contentResolver.persistedUriPermissions.none { it.uri.toString() == folder && it.isWritePermission && it.isReadPermission }
+    val lost = folder != null && context.contentResolver.persistedUriPermissions.none { it.uri.toString() == folder && it.isWritePermission && it.isReadPermission }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                prefs.edit().putString("folder", uri.toString()).remove("digest").remove("last_saved").apply()
-                val request = PeriodicWorkRequestBuilder<PeriodicBackupWorker>(15, TimeUnit.MINUTES).build()
-                WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
-                enabled = true
-                message = "Carpeta seleccionada. El sistema hará copias cuando detecte cambios. Comprueba que tu proveedor haya terminado de subirlas."
-            } catch (_: Exception) { message = "No se pudo habilitar la carpeta. Elige una que permita guardar archivos." }
-        }
+        if (uri != null) try {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            prefs.edit().putString("folder", uri.toString()).remove("digest").remove("last_saved").remove("error").apply()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<PeriodicBackupWorker>(15, TimeUnit.MINUTES).build())
+            folder = uri.toString()
+            onMessage("Copia automática encendida.")
+        } catch (_: Exception) { onMessage("No se pudo usar esa carpeta. Elige otra que permita guardar archivos.") }
     }
-    Text("Copias periódicas", style = MaterialTheme.typography.titleMedium)
-    Text("Elige una carpeta del teléfono o de un proveedor de nube. Se crean archivos nuevos cuando cambia la colección; puedes restaurar uno desde Copia de seguridad. El horario depende de Android y la subida depende del proveedor. No sincroniza cambios entre dispositivos.", style = MaterialTheme.typography.bodyMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { picker.launch(null) }) { Text(if (enabled) "Cambiar carpeta" else "Elegir carpeta") }
-        if (enabled) TextButton(onClick = {
+    val note = when {
+        lost -> "Se perdió el permiso de la carpeta. Apágala y vuelve a encenderla."
+        folder != null -> problem ?: "Guarda tus cantidades cuando cambian, sin las fotos."
+        else -> "Elige una carpeta y tus cantidades se guardarán solas."
+    }
+    SwitchRow("Copia automática", folder != null, note, alert = lost || (folder != null && problem != null)) { on ->
+        if (on) picker.launch(null) else {
             WorkManager.getInstance(context).cancelUniqueWork(WORK)
-            prefs.edit().clear().apply()
-            enabled = false
-            message = "Copias periódicas desactivadas. Los archivos creados permanecen en la carpeta."
-        }) { Text("Desactivar") }
-    }
-    if (enabled) {
-        Text("Conservar las últimas $retention copias", style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { retention = (retention - 1).coerceAtLeast(1); prefs.edit().putInt("retention", retention).apply() }, enabled = retention > 1) { Text("−") }
-            OutlinedButton(onClick = { retention = (retention + 1).coerceAtMost(50); prefs.edit().putInt("retention", retention).apply() }, enabled = retention < 50) { Text("+") }
+            prefs.edit().clear().apply(); folder = null; problem = null
+            onMessage("Copia automática apagada. Los archivos guardados siguen en tu carpeta.")
         }
     }
-    if (permissionMissing) Text("Se perdió el permiso de la carpeta. Elige una carpeta nuevamente.", color = MaterialTheme.colorScheme.error)
-    storedError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-    Text(if (enabled) "Activadas · copias locales o en nube según la carpeta" else "Desactivadas", style = MaterialTheme.typography.labelMedium)
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

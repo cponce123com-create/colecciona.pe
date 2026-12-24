@@ -1,1 +1,4 @@
-<resources><style name="Theme.Colecciona" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:windowLightStatusBar">false</item><item name="android:statusBarColor">#1E4030</item><item name="android:navigationBarColor">#1E4030</item></style></resources>
+<resources>
+    <color name="pano">#5A0F22</color>
+    <style name="Theme.Colecciona" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowLightStatusBar">false</item><item name="android:statusBarColor">#5A0F22</item><item name="android:navigationBarColor">#5A0F22</item><item name="android:windowBackground">@color/pano</item></style>
+</resources>
