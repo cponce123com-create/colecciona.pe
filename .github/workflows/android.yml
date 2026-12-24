@@ -13,6 +13,11 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36'
       - uses: gradle/actions/setup-gradle@v4
+      # Android simulado para las pruebas: se guarda para no depender de la descarga en cada compilación.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
       - run: ./gradlew testDebugUnitTest assembleDebug
       - name: Mostrar capturas en el registro
         if: always() && contains(github.event.head_commit.message, '[capturas]')
