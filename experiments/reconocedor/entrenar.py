@@ -120,12 +120,14 @@ def rank(M,g,c=None,full=False):
     q=np.argsort(-best); return [(M['ids'][i],float(best[i])) for i in q]
 
 def main():
-    import puntos
+    import puntos, cerebro
     n=int(sys.argv[1]) if len(sys.argv)>1 else 400
+    salida=Path(sys.argv[2]) if len(sys.argv)>2 else SALIDA; previo=Path(tempfile.gettempdir())/'monedas-v2.bin'
     ob=[k for k in o if k[:3] in('rop','con','rec','cer')]
     jobs=[(k,1000+i,n) for i,k in enumerate(ids)]+[('anv-'+k,5000+i,n//8+1) for i,k in enumerate(ob)]
     with Pool() as p: res=p.map(one,jobs,chunksize=2)
     X=np.concatenate([a for _,a in res]); y=np.concatenate([[IDS.index(k) if k in ids else len(ids)]*len(a) for k,a in res])
-    puntos.completar(fit(X,y,set(range(len(IDS)))),SALIDA,n)
+    puntos.completar(fit(X,y,set(range(len(IDS)))),previo,n)
+    cerebro.completar(previo,salida,n*11//4,14 if n>=400 else 3)
 
 if __name__=='__main__': main()

@@ -51,12 +51,13 @@ internal object CoinScanner {
     /** Estudiar una foto toma tiempo: el resultado se guarda en caché y se rehace si falta. */
     private fun lesson(context: Context, model: CoinClassifier, file: File): CoinClassifier.Lesson? {
         val id = CoinReferences.coinId(file)
-        val folder = File(context.cacheDir, "coin-lessons-$modelTag").apply { mkdirs() }
+        val folder = File(context.cacheDir, "coin-lessons-v2-$modelTag").apply { mkdirs() }
         val cached = File(folder, "${file.name}.vec")
         runCatching {
             if (cached.isFile) return DataInputStream(cached.inputStream().buffered()).use { data ->
                 val similarity = data.readFloat()
-                CoinClassifier.Lesson(id, FloatArray(data.readInt().also { require(it in 1..1000) }) { data.readFloat() }, similarity)
+                fun vector() = FloatArray(data.readInt().also { require(it in 1..1000) }) { data.readFloat() }
+                CoinClassifier.Lesson(id, vector(), similarity, vector())
             }
         }
         val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
@@ -64,10 +65,10 @@ internal object CoinScanner {
         val half = minOf(gray.width, gray.height) / 2f
         // Las fotos antiguas pueden incluir fondo alrededor de la moneda: se prueban ambos encuadres.
         val frames = listOf(CoinCircle(gray.width / 2f, gray.height / 2f, half, 0f)) + CircleFinder.find(gray, minRadius = .25f, maxRadius = .46f, limit = 1, side = 240)
-        val best = frames.mapNotNull { model.study(ReliefDescriptor.field(gray, it.x, it.y, it.radius), id) }.maxByOrNull { it.similarity } ?: return null
+        val best = frames.mapNotNull { model.study(gray, it, id) }.maxByOrNull { it.similarity } ?: return null
         runCatching {
             val temporary = File(folder, "${file.name}.tmp")
-            DataOutputStream(temporary.outputStream().buffered()).use { data -> data.writeFloat(best.similarity); data.writeInt(best.vector.size); best.vector.forEach(data::writeFloat) }
+            DataOutputStream(temporary.outputStream().buffered()).use { data -> data.writeFloat(best.similarity); for (v in listOf(best.vector, best.memory)) { data.writeInt(v.size); v.forEach(data::writeFloat) } }
             temporary.renameTo(cached)
         }
         return best

@@ -55,6 +55,7 @@ private class LiveFrame(val found: CoinScanner.Found?, val crop: Bitmap?, val si
 
 /** Tomas que se esperan antes de pedir ayuda al usuario. */
 private const val PATIENCE = 6
+private val HELP = setOf(CoinVerdict.DOUBTFUL, CoinVerdict.UNKNOWN)
 private val GOOD = Color(0xFF6FE3A1)
 private val MAYBE = Color(0xFFFFD66F)
 
@@ -122,7 +123,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         else {
             misses = 0
             // Las opciones dudosas se mantienen quietas un momento para poder tocarlas.
-            val holding = found.verdict == CoinVerdict.DOUBTFUL && (shown?.takes ?: 0) >= PATIENCE && shown?.found?.verdict == CoinVerdict.DOUBTFUL && now - shownAt < 1500
+            val holding = found.verdict in HELP && (shown?.takes ?: 0) >= PATIENCE && shown?.found?.verdict in HELP && now - shownAt < 1500
             if (!holding) { shown = frame; shownAt = now }
         }
         val id = counter.observe(found?.sureId, found != null)
@@ -178,7 +179,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                         // Una sola toma no basta para contar.
                                         it.copy(ranking = joined, verdict = if (verdict == CoinVerdict.SURE && evidence.count < 2) CoinVerdict.DOUBTFUL else verdict)
                                     }
-                                    val crop = if (found?.verdict == CoinVerdict.DOUBTFUL) {
+                                    val crop = if (found != null && found.verdict in HELP) {
                                         val b = android.graphics.Rect(found.bounds)
                                         if (b.intersect(0, 0, photo.width, photo.height)) Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height()) else null
                                     } else null
@@ -278,15 +279,14 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     else Button(onClick = { add(id) }, modifier = Modifier.fillMaxWidth()) { Text("Sumar 1") }
                 }
                 found.verdict == CoinVerdict.SHIELD -> Text("Esta es la cara del escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
-                found.verdict == CoinVerdict.DOUBTFUL && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando… mantenla quieta.", style = MaterialTheme.typography.titleMedium)
-                found.verdict == CoinVerdict.DOUBTFUL -> {
-                    Text("No estoy seguro. Toca la que sea y la aprendo:", style = MaterialTheme.typography.titleSmall)
+                found.verdict in HELP && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando… mantenla quieta.", style = MaterialTheme.typography.titleMedium)
+                else -> {
+                    Text(if (found.verdict == CoinVerdict.UNKNOWN) "No la reconozco. Si es una de estas, tócala y la recordaré:" else "No estoy seguro. Toca la que sea y la recordaré:", style = MaterialTheme.typography.titleSmall)
                     val crop = shown?.crop
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         found.options.forEach { coin -> OutlinedButton(onClick = { shown = null; add(coin.id, crop) }) { Text(coin.name) } }
                     }
                 }
-                else -> Text("No la reconozco. Prueba con más luz de costado, o puede que no esté en el catálogo.")
             }
         }
         if (!captureMode && session.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

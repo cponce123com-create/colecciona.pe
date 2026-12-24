@@ -9,6 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -250,12 +251,14 @@ internal object ReliefDescriptor {
         for (i in out.indices) out[i] *= norm
     }
 
-    data class Pose(val rotation: Float, val scale: Float = 1f, val dx: Float = 0f, val dy: Float = 0f)
+    data class Pose(val rotation: Float, val scale: Float = 1f, val dx: Float = 0f, val dy: Float = 0f) {
+        fun near(o: Pose) = abs(rotation - o.rotation) < 1e-3f && abs(scale - o.scale) < 1e-3f && abs(dx - o.dx) < 1e-3f && abs(dy - o.dy) < 1e-3f
+    }
 }
 
 /**
  * Un diseño posible. `similarity` es el parecido general; `certainty` va de 0 a 1 y junta ese parecido
- * con los puntos distintivos que coinciden. `evidence` es lo mismo sin normalizar, para sumar varias tomas.
+ * con los puntos distintivos que coinciden y la opinión de la red. `evidence` es lo mismo sin normalizar, para sumar varias tomas.
  */
 internal data class CoinCandidate(val coinId: String, val similarity: Float, val evidence: Float = 0f, val certainty: Float = 0f, val points: PointCheck? = null)
 
@@ -356,6 +359,98 @@ internal object Smoothing {
 }
 
 /**
+ * Lo que mira la red: la moneda derecha en 72×72 con el contraste igualado por zonas, para que una
+ * moneda opaca y gastada se vea parecida a una nueva. El borde queda fuera del cálculo.
+ */
+internal object CoinView {
+    const val SIDE = 72
+    private val kernel = Smoothing.kernel(6f)
+    private val inside = BooleanArray(SIDE * SIDE) { val x = (it % SIDE + .5f) / SIDE * 2 - 1; val y = (it / SIDE + .5f) / SIDE * 2 - 1; x * x + y * y < .9f * .9f }
+    private val coverage = FloatArray(SIDE * SIDE) { if (inside[it]) 1f else 0f }.also { blur(it, FloatArray(it.size)) }
+
+    private fun blur(a: FloatArray, t: FloatArray) {
+        val n = SIDE; val r = kernel.size / 2
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in max(-r, -x)..min(r, n - 1 - x)) v += kernel[i + r] * a[y * n + x + i]; t[y * n + x] = v }
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in max(-r, -y)..min(r, n - 1 - y)) v += kernel[i + r] * t[(y + i) * n + x]; a[y * n + x] = v }
+    }
+
+    fun of(g: GrayImage, circle: CoinCircle, pose: ReliefDescriptor.Pose): FloatArray {
+        val n = SIDE; val w = g.width; val h = g.height; val c = cos(pose.rotation); val s = sin(pose.rotation); val r = circle.radius
+        val k = ceil(2 * r / n / pose.scale).toInt().coerceIn(1, 5); val a = FloatArray(n * n); val t = FloatArray(n * n)
+        for (i in a.indices) if (inside[i]) {
+            var v = 0f
+            for (j in 0 until k) for (q in 0 until k) {
+                val x = ((i % n + (q + .5f) / k) / n * 2 - 1 - pose.dx) / pose.scale; val y = ((i / n + (j + .5f) / k) / n * 2 - 1 - pose.dy) / pose.scale
+                val fx = (circle.x + r * (x * c + y * s) - .5f).coerceIn(0f, w - 1f); val fy = (circle.y + r * (-x * s + y * c) - .5f).coerceIn(0f, h - 1f)
+                val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1); val u = fx - x0; val z = fy - y0
+                v += (g.at(y0 * w + x0) * (1 - u) + g.at(y0 * w + x1) * u) * (1 - z) + (g.at(y1 * w + x0) * (1 - u) + g.at(y1 * w + x1) * u) * z
+            }
+            a[i] = v / (k * k)
+        }
+        val out = a.copyOf(); blur(a, t)
+        var energy = 0.0; var count = 0
+        for (i in a.indices) if (inside[i]) { out[i] -= a[i] / coverage[i]; a[i] = out[i] * out[i]; energy += a[i]; count++ } else a[i] = 0f
+        val overall = (energy / count).toFloat(); blur(a, t)
+        for (i in a.indices) if (inside[i]) out[i] = (out[i] / sqrt(a[i] / coverage[i] + .15f * overall + 1f)).coerceIn(-3f, 3f)
+        return out
+    }
+}
+
+/** Red neuronal entrenada con miles de versiones gastadas de cada moneda. Solo hace cuentas: no usa bibliotecas. */
+internal class CoinNet(private val convolutions: List<Convolution>, private val hidden: Dense, private val output: Dense) {
+    class Convolution(val kernel: Int, val stride: Int, val input: Int, val output: Int, val weights: FloatArray, val bias: FloatArray)
+    class Dense(val input: Int, val output: Int, val weights: FloatArray, val bias: FloatArray)
+    val classes: Int get() = output.output
+
+    /** [scores]: un valor por diseño, más el escudo y «ninguna». [memory]: huella de esta pieza, con norma 1. */
+    class Opinion(val scores: FloatArray, val memory: FloatArray)
+
+    fun run(view: FloatArray): Opinion {
+        var x = view; var side = CoinView.SIDE
+        for (layer in convolutions) { val next = (side + layer.stride - 1) / layer.stride; x = convolve(x, side, next, layer); side = next }
+        val h = dense(x, hidden); for (i in h.indices) if (h[i] < 0f) h[i] = 0f
+        val scores = dense(h, output)
+        var norm = 0f; for (v in h) norm += v * v
+        norm = 1 / (sqrt(norm) + 1e-6f); for (i in h.indices) h[i] *= norm
+        return Opinion(scores, h)
+    }
+
+    private fun convolve(x: FloatArray, side: Int, next: Int, l: Convolution): FloatArray {
+        val out = FloatArray(next * next * l.output); val half = l.kernel / 2; val size = l.kernel * l.kernel * l.input; val patch = FloatArray(size); val row = l.kernel * l.input
+        for (y in 0 until next) for (z in 0 until next) {
+            patch.fill(0f)
+            val left = z * l.stride - half; val first = max(0, -left); val last = min(l.kernel, side - left)
+            for (j in 0 until l.kernel) {
+                val yy = y * l.stride - half + j; if (yy < 0 || yy >= side) continue
+                System.arraycopy(x, (yy * side + left + first) * l.input, patch, j * row + first * l.input, (last - first) * l.input)
+            }
+            val at = (y * next + z) * l.output
+            for (o in 0 until l.output) { var v = l.bias[o]; val w = o * size; for (i in 0 until size) v += patch[i] * l.weights[w + i]; out[at + o] = if (v > 0f) v else 0f }
+        }
+        return out
+    }
+    private fun dense(x: FloatArray, l: Dense): FloatArray = FloatArray(l.output) { o -> var v = l.bias[o]; val w = o * l.input; for (i in 0 until l.input) v += x[i] * l.weights[w + i]; v }
+
+    companion object {
+        /** Pesos en 8 bits con una escala por salida. */
+        private fun weights(data: DataInputStream, outputs: Int, size: Int): FloatArray {
+            val scale = FloatArray(outputs) { data.readFloat() / 127f }; val raw = ByteArray(outputs * size); data.readFully(raw)
+            return FloatArray(raw.size) { raw[it] * scale[it / size] }
+        }
+        fun read(data: DataInputStream): CoinNet {
+            val layers = data.readInt(); require(layers in 1..20)
+            val convolutions = List(layers) {
+                val k = data.readInt(); val stride = data.readInt(); val input = data.readInt(); val out = data.readInt()
+                require(k in 1..9 && stride in 1..4 && input in 1..512 && out in 1..512)
+                Convolution(k, stride, input, out, weights(data, out, k * k * input), FloatArray(out) { data.readFloat() })
+            }
+            fun dense(): Dense { val input = data.readInt(); val out = data.readInt(); require(input in 1..20000 && out in 1..2000); return Dense(input, out, weights(data, out, input), FloatArray(out) { data.readFloat() }) }
+            return CoinNet(convolutions, dense(), dense())
+        }
+    }
+}
+
+/**
  * Los puntos distintivos de cada diseño: lugares cuyo relieve se ve siempre en esa moneda y casi nunca
  * en las demás. Un punto cuenta si aparece cerca de donde debe y si su corrimiento es coherente con el resto.
  */
@@ -400,9 +495,9 @@ internal class PointMap(private val mean: FloatArray, private val cells: Array<I
     }
 
     /** Evidencia a favor del diseño; 0 es el punto de equilibrio con «no es ninguna del catálogo». */
-    fun evidence(similarity: Float, check: PointCheck): Float {
+    fun evidence(similarity: Float, check: PointCheck, network: Float): Float {
         val share = check.hits.toFloat() / check.total
-        return weights[0] * similarity + weights[1] * share + weights[2] * check.response + weights[3] * share * share - weights[4]
+        return weights[0] * similarity + weights[1] * share + weights[2] * check.response + weights[3] * share * share + weights[4] * ln(network.coerceAtLeast(1e-6f)) - weights[5]
     }
 
     companion object {
@@ -421,12 +516,15 @@ internal class PointMap(private val mean: FloatArray, private val cells: Array<I
                 val raw = ByteArray(points * size); data.readFully(raw)
                 templates.add(FloatArray(raw.size) { raw[it] * scale[it / size] })
             }
-            return PointMap(mean, cells.toTypedArray(), limits.toTypedArray(), templates.toTypedArray(), FloatArray(5) { data.readFloat() })
+            return PointMap(mean, cells.toTypedArray(), limits.toTypedArray(), templates.toTypedArray(), FloatArray(6) { data.readFloat() })
         }
     }
 }
 
-internal class CoinClassifier private constructor(private val ids: List<String>, private val dims: Int, private val mean: FloatArray, private val projection: FloatArray, private val centers: Array<FloatArray>, private val points: PointMap) {
+internal class CoinClassifier private constructor(private val ids: List<String>, private val dims: Int, private val mean: FloatArray, private val projection: FloatArray, private val centers: Array<FloatArray>, private val points: PointMap, private val net: CoinNet, private val memories: List<Memory> = emptyList()) {
+    /** Huella de una moneda que el usuario ya identificó. */
+    private class Memory(val design: Int, val vector: FloatArray)
+
     private fun project(descriptor: FloatArray, out: FloatArray) {
         out.fill(0f)
         for (i in 0 until ReliefDescriptor.SIZE) { val v = descriptor[i] - mean[i]; val row = i * dims; for (d in 0 until dims) out[d] += v * projection[row + d] }
@@ -437,7 +535,12 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     private fun explore(field: ReliefDescriptor.Field, visit: (FloatArray, ReliefDescriptor.Pose) -> Float) {
         val descriptor = FloatArray(ReliefDescriptor.SIZE); val vector = FloatArray(dims)
         fun rate(pose: ReliefDescriptor.Pose): FloatArray { ReliefDescriptor.describe(field, pose, descriptor); project(descriptor, vector); return vector }
-        val coarse = FloatArray(TURNS) { val pose = ReliefDescriptor.Pose((2 * PI * it / TURNS).toFloat()); visit(rate(pose), pose) }
+        val turns = List(TURNS) { ReliefDescriptor.Pose((2 * PI * it / TURNS).toFloat()) }
+        val vectors = inParallel(turns.chunked(TURNS / 4)) { part ->
+            val d = FloatArray(ReliefDescriptor.SIZE)
+            part.map { pose -> FloatArray(dims).also { out -> ReliefDescriptor.describe(field, pose, d); project(d, out) } }
+        }.flatten()
+        val coarse = FloatArray(TURNS) { visit(vectors[it], turns[it]) }
         val starts = ArrayList<Int>()
         for (i in coarse.indices.sortedByDescending { coarse[it] }) {
             if (starts.any { val d = abs(it - i); min(d, TURNS - d) < 3 }) continue
@@ -458,8 +561,8 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     }
 
     /**
-     * Candidatas ordenadas. Primero elige las más parecidas y luego comprueba sus puntos distintivos.
-     * Incluye [SHIELD] cuando se ve el lado del escudo, común a todas.
+     * Candidatas ordenadas. El parecido general propone cómo está girada la moneda, la red neuronal da su
+     * opinión y los puntos distintivos la comprueban. Incluye [SHIELD] cuando se ve el lado del escudo.
      */
     fun rank(image: GrayImage, circle: CoinCircle, includeSilver: Boolean): List<CoinCandidate> {
         val field = ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)
@@ -470,26 +573,40 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             for (c in active) { val s = dot(vector, centers[c]); if (s > best[c]) { best[c] = s; poses[c] = pose }; if (s > top) top = s }
             top
         }
-        val reliefs = HashMap<ReliefDescriptor.Pose, LocalRelief>()
-        val checked = active.sortedByDescending { best[it] }.take(CHECKED).map { c ->
-            val pose = poses[c]!!
-            val check = points.check(reliefs.getOrPut(pose) { LocalRelief(image, circle, pose) }, c)
-            CoinCandidate(ids[c], best[c], points.evidence(best[c], check), points = check)
+        val byLikeness = active.sortedByDescending { best[it] }
+        val views = ArrayList<ReliefDescriptor.Pose>()
+        for (c in byLikeness.take(8)) { val pose = poses[c]!!; if (views.size < VIEWS && views.none { it.near(pose) }) views.add(pose) }
+        val opinions = inParallel(views) { net.run(CoinView.of(image, circle, it)) }
+        val opinion = FloatArray(ids.size); val seenIn = IntArray(ids.size); val known = FloatArray(ids.size)
+        opinions.forEachIndexed { v, seen ->
+            val raw = seen.scores
+            for (m in memories) known[m.design] = max(known[m.design], dot(m.vector, seen.memory))
+            // Se reparte entre los diseños activos y «ninguna», que es la última salida.
+            val top = max(raw[ids.size], active.maxOf { raw[it] })
+            val total = exp(raw[ids.size] - top) + active.sumOf { exp(raw[it] - top).toDouble() }.toFloat()
+            for (c in active) { val p = exp(raw[c] - top) / total; if (p > opinion[c]) { opinion[c] = p; seenIn[c] = v } }
+        }
+        val chosen = (byLikeness.take(CHECKED) + active.sortedByDescending { opinion[it] }.take(3) + active.filter { recall(known[it]) > 0f }).distinct()
+        val turned = chosen.map { c -> if (opinion[c] > .05f) views[seenIn[c]] else poses[c]!!.let { own -> views.firstOrNull { it.near(own) } ?: own } }
+        val reliefs = turned.distinct().let { list -> list.zip(inParallel(list) { LocalRelief(image, circle, it) }).toMap() }
+        val checked = chosen.mapIndexed { i, c ->
+            val check = points.check(reliefs.getValue(turned[i]), c)
+            CoinCandidate(ids[c], best[c], points.evidence(best[c], check, opinion[c]) + recall(known[c]), points = check)
         }
         return withCertainty(checked)
     }
 
-    class Lesson(val coinId: String, val vector: FloatArray, val similarity: Float)
+    class Lesson(val coinId: String, val vector: FloatArray, val similarity: Float, val memory: FloatArray)
 
     /** Convierte una foto confirmada por el usuario en una lección para ese diseño. */
-    fun study(field: ReliefDescriptor.Field, coinId: String): Lesson? {
+    fun study(image: GrayImage, circle: CoinCircle, coinId: String): Lesson? {
         val index = ids.indexOf(coinId); if (index < 0) return null
-        var best = -1f; val kept = FloatArray(dims)
-        explore(field) { vector, _ -> val s = dot(vector, centers[index]); if (s > best) { best = s; vector.copyInto(kept) }; s }
-        return Lesson(coinId, kept, best)
+        var best = -1f; val kept = FloatArray(dims); var where = ReliefDescriptor.Pose(0f)
+        explore(ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)) { vector, pose -> val s = dot(vector, centers[index]); if (s > best) { best = s; vector.copyInto(kept); where = pose }; s }
+        return Lesson(coinId, kept, best, net.run(CoinView.of(image, circle, where)).memory)
     }
 
-    /** Acerca cada diseño a las fotos reales del usuario. Las lecciones poco parecidas se descartan. */
+    /** Acerca cada diseño a las fotos reales del usuario y recuerda la huella de cada pieza que confirmó. */
     fun withLessons(lessons: List<Lesson>): CoinClassifier {
         val updated = Array(centers.size) { centers[it].copyOf() }
         lessons.filter { it.similarity >= MIN_LESSON }.groupBy { it.coinId }.forEach { (id, group) ->
@@ -498,7 +615,8 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             group.sortedByDescending { it.similarity }.take(5).forEach { lesson -> for (d in 0 until dims) center[d] += LESSON_WEIGHT * lesson.vector[d] }
             normalize(center)
         }
-        return CoinClassifier(ids, dims, mean, projection, updated, points)
+        val remembered = lessons.filter { it.similarity >= MIN_MEMORY && it.coinId in ids }.map { Memory(ids.indexOf(it.coinId), it.memory) }
+        return CoinClassifier(ids, dims, mean, projection, updated, points, net, remembered)
     }
 
     val coinIds: List<String> get() = ids.filter { it != SHIELD }
@@ -508,8 +626,20 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
         private const val TURNS = 60
         private const val LESSON_WEIGHT = .35f
         const val MIN_LESSON = .45f
-        /** Diseños que pasan a la comprobación por puntos. */
-        private const val CHECKED = 6
+        private const val MIN_MEMORY = .2f
+        /** Otro diseño casi nunca supera 0,67 de parecido con una huella; la misma pieza ronda 0,9. */
+        private fun recall(likeness: Float): Float = 6f * ((likeness - .7f) / .2f).coerceIn(0f, 1f)
+        /** Diseños parecidos que pasan a la comprobación por puntos; la red puede añadir hasta tres más. */
+        private const val CHECKED = 5
+        /** Giros distintos que revisa la red. */
+        private const val VIEWS = 6
+        /** Reparte el trabajo entre núcleos; el resultado conserva el orden. */
+        private val workers = java.util.concurrent.Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) { task -> Thread(task, "monedas").apply { isDaemon = true } }
+        private fun <A, B> inParallel(items: List<A>, work: (A) -> B): List<B> {
+            if (items.size < 2) return items.map(work)
+            val rest = items.drop(1).map { item -> workers.submit(java.util.concurrent.Callable { work(item) }) }
+            return listOf(work(items[0])) + rest.map { it.get() }
+        }
         // Certezas calibradas con fotos simuladas; ver experiments/reconocedor/README.md.
         const val SURE = .9f
         const val SURE_LIVE = .95f
@@ -540,9 +670,9 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             }
         }
 
-        /** Formato 2: versión, clases, dimensiones, ids, matrices en float32 big-endian y puntos distintivos. */
+        /** Formato 3: versión, clases, dimensiones, ids, matrices en float32 big-endian, puntos distintivos y red. */
         fun read(input: InputStream): CoinClassifier = DataInputStream(input.buffered(1 shl 16)).use { data ->
-            require(data.readInt() == 2) { "Modelo incompatible" }
+            require(data.readInt() == 3) { "Modelo incompatible" }
             val classes = data.readInt(); val dims = data.readInt()
             require(classes in 2..2000 && dims in 1..1000 && data.readInt() == ReliefDescriptor.SIZE)
             val ids = List(classes) { data.readUTF() }
@@ -550,7 +680,7 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
                 val bytes = ByteArray(n * 4); data.readFully(bytes)
                 return FloatArray(n).also { java.nio.ByteBuffer.wrap(bytes).asFloatBuffer().get(it) }
             }
-            CoinClassifier(ids, dims, floats(ReliefDescriptor.SIZE), floats(ReliefDescriptor.SIZE * dims), Array(classes) { floats(dims) }, PointMap.read(data, classes))
+            CoinClassifier(ids, dims, floats(ReliefDescriptor.SIZE), floats(ReliefDescriptor.SIZE * dims), Array(classes) { floats(dims) }, PointMap.read(data, classes), CoinNet.read(data).also { require(it.classes == classes + 1) })
         }
     }
 }
