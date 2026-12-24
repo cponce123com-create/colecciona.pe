@@ -25,8 +25,8 @@ def aug(x,k):
     u=jax.image.resize(jax.random.uniform(b,(n,4,4,1),minval=.35,maxval=1.45),(n,72,72,1),'linear'); x=x*u+jax.random.normal(c,x.shape)*jax.random.uniform(d,(n,1,1,1),maxval=.35)
     ij=jax.random.randint(e,(n,2),0,60); yy,xx=jnp.arange(72)[None,:,None],jnp.arange(72)[None,None,:]; h=((yy>=ij[:,0,None,None])&(yy<ij[:,0,None,None]+16)&(xx>=ij[:,1,None,None])&(xx<ij[:,1,None,None]+16))[...,None]
     return jnp.where(h,0.,x)
-def entrenar(X,y,Xv,yv,nc,ep,seed=0,fuera=(),lr=2e-3,bs=128,out=None):
-    s=~np.isin(y,list(fuera)); X=X[s];y=y[s]; P,S=init_red(jax.random.PRNGKey(seed),nc); st=len(y)//bs; op=optax.adamw(optax.warmup_cosine_decay_schedule(1e-4,lr,st,st*ep,1e-5),weight_decay=2e-3); O=op.init(P); key=jax.random.PRNGKey(seed+9); g=np.random.default_rng(seed)
+def entrenar(X,y,Xv,yv,nc,ep,seed=0,fuera=(),lr=2e-3,bs=128,out=None,ini=None):
+    s=~np.isin(y,list(fuera)); X=X[s];y=y[s]; P,S=ini if ini is not None else init_red(jax.random.PRNGKey(seed),nc); st=len(y)//bs; op=optax.adamw(optax.warmup_cosine_decay_schedule(1e-4,lr,st,st*ep,1e-5),weight_decay=2e-3); O=op.init(P); key=jax.random.PRNGKey(seed+9); g=np.random.default_rng(seed)
     def loss(P,S,x,t,k):
         a,b=jax.random.split(k); z,N=red(P,S,aug(x,a),True,b); q=jax.nn.one_hot(t,nc)*.97+.03/nc; return -(q*jax.nn.log_softmax(z)).sum(1).mean(),N
     @jax.jit
@@ -36,6 +36,6 @@ def entrenar(X,y,Xv,yv,nc,ep,seed=0,fuera=(),lr=2e-3,bs=128,out=None):
         t0=time.time(); o=g.permutation(len(y)); L=0
         for i in range(st):
             j=np.sort(o[i*bs:i*bs+bs]); key,k=jax.random.split(key); P,S,O,l=paso(P,S,O,X[j][...,None],y[j].astype(np.int32),k); L+=float(l) if i%20==0 else 0
-        z=np.concatenate([np.asarray(ev(P,S,Xv[i:i+500][...,None])) for i in range(0,len(Xv),500)]); m=yv<75; print(e,'perdida %.3f'%(L/(st/20)),'monedas %.3f escudo %.3f nada %.3f'%((z.argmax(1)==yv)[m].mean(),(z.argmax(1)==yv)[yv==75].mean(),(z.argmax(1)==yv)[yv==76].mean()),'%.0fs'%(time.time()-t0),flush=True)
+        z=np.concatenate([np.asarray(ev(P,S,Xv[i:i+500][...,None])) for i in range(0,len(Xv),500)]); m=yv<nc-2; print(e,'perdida %.3f'%(L/(st/20)),'monedas %.3f escudo %.3f nada %.3f'%((z.argmax(1)==yv)[m].mean(),(z.argmax(1)==yv)[yv==nc-2].mean(),(z.argmax(1)==yv)[yv==nc-1].mean()),'%.0fs'%(time.time()-t0),flush=True)
         if out: pickle.dump(jax.tree.map(np.asarray,(P,S)),open(out,'wb'))
     return P,S

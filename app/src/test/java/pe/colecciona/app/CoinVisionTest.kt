@@ -49,6 +49,21 @@ class CoinVisionTest {
         assertEquals(expected.map { it.third }, circles.map { rank(image, it).first().coinId })
     }
 
+    /** Dos piezas de la misma moneda, una opaca y otra con reflejo, en cualquier giro. */
+    @Test fun recognisesTheMintAnniversaryCoinAtAnyAngle() {
+        for (name in listOf("casa_moneda", "casa_moneda_brillo")) for (degrees in listOf(0, 50, 135, 260)) {
+            val source = photo(name); val a = Math.toRadians(degrees.toDouble())
+            val image = GrayImage(260, 260, ByteArray(260 * 260) { i ->
+                val x = i % 260 - 130; val y = i / 260 - 130
+                val sx = (130 + x * cos(a) - y * sin(a)).toInt().coerceIn(0, 259); val sy = (130 + x * sin(a) + y * cos(a)).toInt().coerceIn(0, 259)
+                source.pixels[sy * 260 + sx]
+            })
+            val ranking = rank(image, CircleFinder.find(image, minRadius = .28f, limit = 1, side = 240).single())
+            assertEquals("esp-01", ranking.first().coinId)
+            assertEquals(CoinVerdict.SURE, CoinClassifier.verdict(ranking))
+        }
+    }
+
     /** Imita el desgaste sobre la foto real: borra el detalle y deja la silueta. */
     private fun worn(image: GrayImage, radius: Int) = GrayImage(image.width, image.height, ByteArray(image.pixels.size) { i ->
         val around = ArrayList<Int>()

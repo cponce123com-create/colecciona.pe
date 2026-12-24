@@ -562,7 +562,8 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
 
     /**
      * Candidatas ordenadas. El parecido general propone cómo está girada la moneda, la red neuronal da su
-     * opinión y los puntos distintivos la comprueban. Incluye [SHIELD] cuando se ve el lado del escudo.
+     * opinión y los puntos distintivos la comprueban. Si aun así queda en duda, [secondLook] prueba todos los
+     * giros. Incluye [SHIELD] cuando se ve el lado del escudo.
      */
     fun rank(image: GrayImage, circle: CoinCircle, includeSilver: Boolean): List<CoinCandidate> {
         val field = ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)
@@ -579,12 +580,9 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
         val opinions = inParallel(views) { net.run(CoinView.of(image, circle, it)) }
         val opinion = FloatArray(ids.size); val seenIn = IntArray(ids.size); val known = FloatArray(ids.size)
         opinions.forEachIndexed { v, seen ->
-            val raw = seen.scores
             for (m in memories) known[m.design] = max(known[m.design], dot(m.vector, seen.memory))
-            // Se reparte entre los diseños activos y «ninguna», que es la última salida.
-            val top = max(raw[ids.size], active.maxOf { raw[it] })
-            val total = exp(raw[ids.size] - top) + active.sumOf { exp(raw[it] - top).toDouble() }.toFloat()
-            for (c in active) { val p = exp(raw[c] - top) / total; if (p > opinion[c]) { opinion[c] = p; seenIn[c] = v } }
+            val share = shares(seen.scores, active)
+            for (c in active) if (share[c] > opinion[c]) { opinion[c] = share[c]; seenIn[c] = v }
         }
         val chosen = (byLikeness.take(CHECKED) + active.sortedByDescending { opinion[it] }.take(3) + active.filter { recall(known[it]) > 0f }).distinct()
         val turned = chosen.map { c -> if (opinion[c] > .05f) views[seenIn[c]] else poses[c]!!.let { own -> views.firstOrNull { it.near(own) } ?: own } }
@@ -593,7 +591,60 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             val check = points.check(reliefs.getValue(turned[i]), c)
             CoinCandidate(ids[c], best[c], points.evidence(best[c], check, opinion[c]) + recall(known[c]), points = check)
         }
-        return withCertainty(checked)
+        val ranking = withCertainty(checked)
+        val doubtful = verdict(ranking) != CoinVerdict.SURE
+        return if (doubtful) secondLook(image, circle, field, active, ranking) else ranking
+    }
+
+    /** Probabilidad de cada diseño activo según la red; el resto queda en «ninguna», que es la última salida. */
+    private fun shares(raw: FloatArray, active: IntArray): FloatArray {
+        val top = max(raw[ids.size], active.maxOf { raw[it] })
+        val total = exp(raw[ids.size] - top) + active.sumOf { exp(raw[it] - top).toDouble() }.toFloat()
+        val out = FloatArray(ids.size); for (c in active) out[c] = exp(raw[c] - top) / total
+        return out
+    }
+
+    private class Look(val pose: ReliefDescriptor.Pose, val share: FloatArray, val memory: FloatArray, val score: Float)
+
+    /** Prueba la moneda en todos los giros con la red y afina los mejores según [score]. */
+    private fun sweep(image: GrayImage, circle: CoinCircle, active: IntArray, keep: Int, score: (FloatArray) -> Float): List<Look> {
+        fun look(poses: List<ReliefDescriptor.Pose>) = inParallel(poses) { pose -> net.run(CoinView.of(image, circle, pose)).let { seen -> val share = shares(seen.scores, active); Look(pose, share, seen.memory, score(share)) } }
+        val all = look(List(SWEEP) { ReliefDescriptor.Pose((2 * PI * it / SWEEP).toFloat()) })
+        val starts = ArrayList<Int>()
+        for (i in all.indices.sortedByDescending { all[it].score }) {
+            if (starts.any { val d = abs(it - i); min(d, SWEEP - d) <= 2 }) continue
+            starts.add(i); if (starts.size == keep) break
+        }
+        return starts.map { start ->
+            var best = all[start]
+            for (turn in 0 until 2) {
+                val o = best.pose
+                val next = look(NUDGES.map { ReliefDescriptor.Pose(o.rotation + it[0], o.scale + it[1], o.dx + it[2], o.dy + it[3]) }).maxByOrNull { it.score }!!
+                if (next.score <= best.score) break
+                best = next
+            }
+            best
+        }
+    }
+
+    /** Para las dudosas: quizá la moneda es conocida y solo se adivinó mal su giro. */
+    private fun secondLook(image: GrayImage, circle: CoinCircle, field: ReliefDescriptor.Field, active: IntArray, first: List<CoinCandidate>): List<CoinCandidate> {
+        val looks = sweep(image, circle, active, keep = 2) { share -> share.max() }
+        val merged = LinkedHashMap<String, CoinCandidate>(); first.forEach { merged[it.coinId] = it }
+        val descriptor = FloatArray(ReliefDescriptor.SIZE); val vector = FloatArray(dims)
+        val reliefs = looks.map { lazy { LocalRelief(image, circle, it.pose) } }
+        val leaders = active.sortedByDescending { c -> looks.maxOf { it.share[c] } }.take(3)
+        for (c in (leaders + memories.map { it.design }.filter { it in active }).distinct()) {
+            val v = looks.indices.maxByOrNull { looks[it].share[c] }!!; val share = looks[v].share[c]
+            val likeness = memories.filter { it.design == c }.maxOfOrNull { m -> looks.maxOf { dot(m.vector, it.memory) } } ?: 0f
+            if (share <= .03f && recall(likeness) <= 0f) continue
+            ReliefDescriptor.describe(field, looks[v].pose, descriptor); project(descriptor, vector)
+            val previous = merged[ids[c]]; val similarity = max(dot(vector, centers[c]), previous?.similarity ?: -1f)
+            val check = points.check(reliefs[v].value, c)
+            val candidate = CoinCandidate(ids[c], similarity, points.evidence(similarity, check, share) + recall(likeness), points = check)
+            if (previous == null || candidate.evidence > previous.evidence) merged[ids[c]] = candidate
+        }
+        return withCertainty(merged.values.toList())
     }
 
     class Lesson(val coinId: String, val vector: FloatArray, val similarity: Float, val memory: FloatArray)
@@ -601,9 +652,10 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     /** Convierte una foto confirmada por el usuario en una lección para ese diseño. */
     fun study(image: GrayImage, circle: CoinCircle, coinId: String): Lesson? {
         val index = ids.indexOf(coinId); if (index < 0) return null
-        var best = -1f; val kept = FloatArray(dims); var where = ReliefDescriptor.Pose(0f)
-        explore(ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)) { vector, pose -> val s = dot(vector, centers[index]); if (s > best) { best = s; vector.copyInto(kept); where = pose }; s }
-        return Lesson(coinId, kept, best, net.run(CoinView.of(image, circle, where)).memory)
+        val look = sweep(image, circle, ids.indices.toList().toIntArray(), keep = 1) { it[index] }.single()
+        val descriptor = FloatArray(ReliefDescriptor.SIZE); val vector = FloatArray(dims)
+        ReliefDescriptor.describe(ReliefDescriptor.field(image, circle.x, circle.y, circle.radius), look.pose, descriptor); project(descriptor, vector)
+        return Lesson(coinId, vector, dot(vector, centers[index]), look.memory)
     }
 
     /** Acerca cada diseño a las fotos reales del usuario y recuerda la huella de cada pieza que confirmó. */
@@ -624,6 +676,8 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     companion object {
         const val SHIELD = "anverso"
         private const val TURNS = 60
+        /** Giros que prueba el segundo vistazo, uno cada 10°. */
+        private const val SWEEP = 36
         private const val LESSON_WEIGHT = .35f
         const val MIN_LESSON = .45f
         private const val MIN_MEMORY = .2f
@@ -649,6 +703,10 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             floatArrayOf(TILT, 0f, 0f, 0f), floatArrayOf(-TILT, 0f, 0f, 0f), floatArrayOf(0f, .05f, 0f, 0f), floatArrayOf(0f, -.05f, 0f, 0f),
             floatArrayOf(0f, 0f, .05f, 0f), floatArrayOf(0f, 0f, -.05f, 0f), floatArrayOf(0f, 0f, 0f, .05f), floatArrayOf(0f, 0f, 0f, -.05f)
         )
+        private val NUDGES = Math.toRadians(5.0).toFloat().let { a -> listOf(
+            floatArrayOf(a, 0f, 0f, 0f), floatArrayOf(-a, 0f, 0f, 0f), floatArrayOf(0f, .04f, 0f, 0f), floatArrayOf(0f, -.04f, 0f, 0f),
+            floatArrayOf(0f, 0f, .04f, 0f), floatArrayOf(0f, 0f, -.04f, 0f), floatArrayOf(0f, 0f, 0f, .04f), floatArrayOf(0f, 0f, 0f, -.04f)
+        ) }
         fun isSilver(coinId: String) = coinId.startsWith("bic-") || coinId.startsWith("pla-")
         private fun dot(a: FloatArray, b: FloatArray): Float { var s = 0f; for (i in a.indices) s += a[i] * b[i]; return s }
         private fun normalize(a: FloatArray) { val n = 1 / (sqrt(dot(a, a)) + 1e-9f); for (i in a.indices) a[i] *= n }

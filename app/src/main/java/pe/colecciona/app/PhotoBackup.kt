@@ -110,15 +110,25 @@ internal object PhotoBackup {
         restoreMutex.withLock { recoverLocked(context, dao) }
     }
 
+    /** Diseño y contenido de la foto, sin importar su nombre de archivo. */
+    private fun fingerprint(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input -> val buffer = ByteArray(8192); while (true) { val n = input.read(buffer); if (n == -1) break; digest.update(buffer, 0, n) } }
+        return file.name.substringBefore('_') + ":" + digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+
     suspend fun restore(context: Context, dao: CollectionDao, prepared: Prepared) = withContext(Dispatchers.IO) {
         restoreMutex.withLock {
             recoverLocked(context, dao)
             val destination = File(context.filesDir, "coin-references").apply { check(exists() || mkdirs()) }
             val operation = UUID.randomUUID().toString()
-            val targets = prepared.files.map { source -> "${source.name.substringBefore('_')}_${UUID.randomUUID()}.${source.extension}" }
+            // Restaurar la misma copia dos veces no debe duplicar fotos.
+            val known = destination.listFiles().orEmpty().filter { it.isFile && photoName.matches(it.name) }.mapTo(HashSet(), ::fingerprint)
+            val fresh = prepared.files.filter { known.add(fingerprint(it)) }
+            val targets = fresh.map { source -> "${source.name.substringBefore('_')}_${UUID.randomUUID()}.${source.extension}" }
             writeJournal(context, operation, targets)
             try {
-                prepared.files.zip(targets).forEach { (source, name) ->
+                fresh.zip(targets).forEach { (source, name) ->
                     source.inputStream().use { input ->
                         File(destination, name).outputStream().use { output -> input.copyTo(output); output.fd.sync() }
                     }

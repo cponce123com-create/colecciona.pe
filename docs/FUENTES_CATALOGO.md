@@ -94,3 +94,7 @@ La Circular 0029-2013-BCRP detalla las tres monedas de Recursos Naturales y su f
 ## Contraste adicional de emisiones
 
 La Revista Moneda 196 documenta especificaciones y emisión máxima por moneda de las series Constructores y La Mujer. Los afiches y circulares individuales respaldan las fichas actualizadas de fauna, cerámica y patrimonio. Para la Estela de Raimondi se prioriza la fecha del 30 de noviembre de 2010 de la Circular 043-2010-BCRP, pues un afiche anuncia el 24 de noviembre. La ficha Cerámica Vicús de Riqueza (`rop-23`) registra 12 millones, según su propio afiche; no se confunde con Cultura Vicús de Cerámica Precolombina (`cer-03`). Cultura Recuay cita información del Diario Oficial El Peruano.
+
+## Casa Nacional de Moneda (2015)
+
+`esp-01` es la moneda de alpaca por los 450 años de la Casa Nacional de Moneda. Circula desde el 20 de agosto de 2015, con una emisión de 20 millones, según la [circular 030-2015-BCRP](https://busquedas.elperuano.pe/dispositivo/NL/1276388-1). La imagen es una foto propia del titular del proyecto; solo muestra el reverso.

@@ -29,6 +29,7 @@ def circ(g):
 def refs():
     out={}; obv={}
     for f in sorted(glob.glob(R+'pair_*.webp')):
+        if 'pair_esp' in f: continue   # solo hay foto real de una cara: ver reales.py
         im=cv2.imread(f,cv2.IMREAD_UNCHANGED)
         if im.shape[2]==4:
             a=im[...,3:]/255.; im=(im[...,:3]*a+255*(1-a)).astype(np.uint8)
@@ -127,6 +128,7 @@ def main():
     jobs=[(k,1000+i,n) for i,k in enumerate(ids)]+[('anv-'+k,5000+i,n//8+1) for i,k in enumerate(ob)]
     with Pool() as p: res=p.map(one,jobs,chunksize=2)
     X=np.concatenate([a for _,a in res]); y=np.concatenate([[IDS.index(k) if k in ids else len(ids)]*len(a) for k,a in res])
+    np.savez(Path(tempfile.gettempdir())/'monedas-parecido.npz',X=X.astype(np.float16),y=y)   # lo usa reales.py
     puntos.completar(fit(X,y,set(range(len(IDS)))),previo,n)
     cerebro.completar(previo,salida,n*11//4,14 if n>=400 else 3)
 

@@ -51,7 +51,7 @@ internal object CoinScanner {
     /** Estudiar una foto toma tiempo: el resultado se guarda en caché y se rehace si falta. */
     private fun lesson(context: Context, model: CoinClassifier, file: File): CoinClassifier.Lesson? {
         val id = CoinReferences.coinId(file)
-        val folder = File(context.cacheDir, "coin-lessons-v2-$modelTag").apply { mkdirs() }
+        val folder = File(context.cacheDir, "coin-lessons-v3-$modelTag").apply { mkdirs() }
         val cached = File(folder, "${file.name}.vec")
         runCatching {
             if (cached.isFile) return DataInputStream(cached.inputStream().buffered()).use { data ->
@@ -65,7 +65,10 @@ internal object CoinScanner {
         val half = minOf(gray.width, gray.height) / 2f
         // Las fotos antiguas pueden incluir fondo alrededor de la moneda: se prueban ambos encuadres.
         val frames = listOf(CoinCircle(gray.width / 2f, gray.height / 2f, half, 0f)) + CircleFinder.find(gray, minRadius = .25f, maxRadius = .46f, limit = 1, side = 240)
-        val best = frames.mapNotNull { model.study(gray, it, id) }.maxByOrNull { it.similarity } ?: return null
+        var best = frames.mapNotNull { model.study(gray, it, id) }.maxByOrNull { it.similarity } ?: return null
+        // Si la foto es con toda claridad otro diseño, se guardó con el nombre equivocado: no enseña nada (similitud 0).
+        val seen = frames.map { model.rank(gray, it, CoinClassifier.isSilver(id)).first() }.maxByOrNull { it.certainty }!!
+        if (seen.coinId != id && seen.coinId != CoinClassifier.SHIELD && seen.certainty >= .97f) best = CoinClassifier.Lesson(id, best.vector, 0f, best.memory)
         runCatching {
             val temporary = File(folder, "${file.name}.tmp")
             DataOutputStream(temporary.outputStream().buffered()).use { data -> data.writeFloat(best.similarity); for (v in listOf(best.vector, best.memory)) { data.writeInt(v.size); v.forEach(data::writeFloat) } }

@@ -1,6 +1,6 @@
 # Catálogo de series: alcance y fuentes
 
-El catálogo contiene 75 fichas en ocho series, incluyendo 56 diseños en seis series de circulación: Riqueza y Orgullo (26), Recursos Naturales (3), Fauna (10), Constructores de la República (9), La Mujer en la Independencia (3) y Cerámica Precolombina (5 identificadas hasta junio de 2026). La serie de cerámica está prevista para 11 diseños; los seis restantes no se presentan como emitidos. También incluye 19 fichas de plata (9 del Bicentenario y 10 otras conmemorativas). El listado no cubre todas las monedas peruanas ni todas las emisiones de plata u oro.
+El catálogo contiene 76 fichas en nueve grupos, incluyendo 56 diseños en seis series de circulación: Riqueza y Orgullo (26), Recursos Naturales (3), Fauna (10), Constructores de la República (9), La Mujer en la Independencia (3) y Cerámica Precolombina (5 identificadas hasta junio de 2026). La serie de cerámica está prevista para 11 diseños; los seis restantes no se presentan como emitidos. También incluye 19 fichas de plata (9 del Bicentenario y 10 otras conmemorativas). Se suma la conmemorativa de alpaca de la Casa Nacional de Moneda (2015). El listado no cubre todas las monedas peruanas ni todas las emisiones de plata u oro.
 
 Fuente general de nombres y características: BCRP, folleto institucional, páginas 40–44: https://www.bcrp.gob.pe/docs/sobre-el-bcrp/folleto/folleto-institucional-5.pdf
 

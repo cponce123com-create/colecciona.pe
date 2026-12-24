@@ -1,11 +1,12 @@
 package pe.colecciona.app
 
-/** Reference plates show the coin reverse on the left and obverse on the right. */
+/** Reference plates show the coin reverse on the left and obverse on the right, unless [Item.obverse] is false. */
 internal object PairImages {
-    data class Item(val resource: Int, val source: String, val credit: String = "Colecciones chéveres")
+    data class Item(val resource: Int, val source: String, val credit: String = "Colecciones chéveres", val obverse: Boolean = true)
     private const val constructor = "https://coleccionescheveres.blogspot.com/2025/02/constructores-de-la-republica-bicentenario-moneda-"
     private const val natural = "https://coleccionescheveres.blogspot.com/2025/01/recursos-naturales-del-peru-moneda-"
     private val images = mapOf(
+        "esp-01" to Item(R.drawable.pair_esp_01, "https://busquedas.elperuano.pe/dispositivo/NL/1276388-1", "foto propia de Colecciona.pe; norma del BCRP", obverse = false),
         "bic-01" to Item(R.drawable.pair_bic_01, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
         "bic-02" to Item(R.drawable.pair_bic_02, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),
         "bic-03" to Item(R.drawable.pair_bic_03, "https://www.medallasdelperu.com/monedas-conmemorativas.html", "Medallas del Perú"),

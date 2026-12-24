@@ -632,6 +632,18 @@
     },
     "pla-10": {
       "category": "conmemorativa"
+    },
+    "esp-01": {
+      "category": "conmemorativa",
+      "face_value": "S/. 1,00",
+      "material": "Alpaca",
+      "diameter_mm": 25.5,
+      "weight_g": 7.32,
+      "edge": "Estriado",
+      "mintage": 20000000,
+      "mint_year": 2015,
+      "circulation_date": "20 de agosto de 2015",
+      "source": "https://busquedas.elperuano.pe/dispositivo/NL/1276388-1"
     }
   }
 }

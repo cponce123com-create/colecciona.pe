@@ -165,6 +165,7 @@ def completar(M,path,n=400):
     ob=[k for k in o if k[:3] in('rop','con','rec','cer')]
     with Pool() as p: res=p.map(aprender,[(k,1000+i,n) for i,k in enumerate(ids)]+[('anv-'+k,5000+i,n//8+1) for i,k in enumerate(ob)],chunksize=2)
     m=len(ids); T=np.stack([a[1] for a in res[:m]]+[np.mean([a[1] for a in res[m:]],0)]).astype(np.float32); K=np.stack([a[2] for a in res[:m]]+[np.concatenate([a[2] for a in res[m:]])[:40]]).astype(np.float32)
+    import tempfile; np.savez(tempfile.gettempdir()+'/monedas-puntos.npz',T=T.astype(np.float16),K=K.astype(np.float16))   # lo usa reales.py
     p_=Pts((T,K)); p_.Q=p_.resp=None; ms=sub(M)
     J=[('rough',k,10000+i*100+j) for i,k in enumerate(SOL) for j in range(12)]+[('sim',k,50000+i*100+j) for i,k in enumerate(SOL) for j in range(6)]+[('anv',None,90000+j) for j in range(100)]
     with Pool(None,init,(ms,p_)) as p: datos=p.map(feats,J,chunksize=20)

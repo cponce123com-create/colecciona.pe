@@ -208,7 +208,7 @@ def exportar3(dst,v2,red,w):
 def completar(v2,salida,n=1100,ep=14):
     M,P_,_=load(v2); tmp=Path(tempfile.gettempdir()); fuera=tuple(range(3,len(ids),8)); FU=[ids[i] for i in fuera if ids[i] in SOL]; ruta=tmp/'monedas-datos.npz'
     Xv,yv=datos(50,77000000); X,y=datos(n,21000000); np.savez(ruta,X=X,y=y,Xv=Xv,yv=yv); del X
-    rd=entrenar_red(ruta,ep); pickle.dump(rd,open(tmp/'monedas-red.pkl','wb')); rl=entrenar_red(ruta,max(2,ep*4//7),fuera); pickle.dump(rl,open(tmp/'monedas-red-parcial.pkl','wb')); ruta.unlink()
+    rd=entrenar_red(ruta,ep); pickle.dump(rd,open(tmp/'monedas-red.pkl','wb')); rl=entrenar_red(ruta,max(2,ep*4//7),fuera); pickle.dump(rl,open(tmp/'monedas-red-parcial.pkl','wb'))   # monedas-datos.npz queda para reales.py
     rd,rl=plegar(*rd),plegar(*rl); w=calibrar(M,P_,rd,rl,FU); print('pesos',w.round(2)); exportar3(salida,v2,rd,w)
     S=con(rd,cases()+[('anv',None,7100000+i) for i in range(80)]+[('rough',k,7200000+i*10+j) for i,k in enumerate(SOL) for j in range(3)],M,P_)
     U=con(rl,[(q,k,7300000+n_*10000+i*100+j) for n_,q in enumerate(('w0','w1','w2')) for i,k in enumerate(FU) for j in range(12)],M,P_); informe(w,S,U)
