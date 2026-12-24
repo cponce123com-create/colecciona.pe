@@ -59,10 +59,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -321,50 +323,57 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             }
         }
         // Alto fijo: la cámara no cambia de tamaño mientras aparecen y desaparecen resultados.
-        Column(Modifier.fillMaxWidth().background(Tone.Cloth).navigationBarsPadding().height(if (captureMode) 132.dp else 188.dp).padding(horizontal = 24.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth().background(Tone.Cloth).navigationBarsPadding().height((if (captureMode) 134.dp else 192.dp) * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).padding(horizontal = 24.dp, vertical = 14.dp)) {
             if (captureMode) {
                 Text(error ?: "Sepáralas un poco, con el dibujo hacia arriba, sobre una tela oscura.", style = MaterialTheme.typography.bodyMedium, color = if (error != null) Tone.Alert else Tone.Soft, maxLines = 2)
                 Spacer(Modifier.weight(1f))
                 MainButton(if (capturing) "Tomando foto…" else "Tomar foto", Modifier.fillMaxWidth(), enabled = imageCapture != null && !capturing, icon = Icons.Default.CameraAlt) { shoot() }
                 return@Column
             }
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                when {
-                    error != null -> Text(error.orEmpty(), color = Tone.Alert)
-                    !ready && granted -> Text("Preparando el reconocedor…", style = MaterialTheme.typography.titleMedium)
-                    found == null -> Text(message ?: "Pon una moneda en el círculo, con el dibujo hacia arriba.", style = MaterialTheme.typography.titleMedium)
-                    sure -> {
-                        val id = found.sureId!!; val quantity = owned[id] ?: 0
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(end = 14.dp)) {
-                                Text(name(id), style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-                                Text(if (quantity == 0) "Nueva: te faltaba" else if (quantity == 1) "Ya tienes 1" else "Ya tienes $quantity", color = if (quantity == 0) Tone.Corn else Tone.Soft)
-                                if (auto) Text(message ?: "Mantenla quieta…", style = MaterialTheme.typography.bodySmall, color = Tone.Soft, maxLines = 1)
-                            }
-                            if (!auto) RoundIcon(CoinIcons.Plus, "Sumar ${name(id)}", size = 72.dp, glyph = 32.dp, color = Tone.Corn, tint = Tone.Ink, shape = Octagon) { add(id) }
-                        }
-                    }
-                    found.verdict == CoinVerdict.SHIELD -> Text("Este es el escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
-                    found.verdict in HELP && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando, mantenla quieta…", style = MaterialTheme.typography.titleMedium)
-                    else -> {
-                        Text(if (found.verdict == CoinVerdict.UNKNOWN) "No la reconozco. ¿Es alguna de estas?" else "No estoy seguro. ¿Cuál es?", style = MaterialTheme.typography.titleSmall)
-                        val crop = shown?.crop
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            found.options.forEach { coin ->
-                                Row(Modifier.height(64.dp).press(CircleShape) { shown = null; add(coin.id, crop) }.background(Tone.Hollow).padding(start = 5.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    CoinImage(coin.id, Modifier.size(54.dp), small = true, own = false, described = false)
-                                    Text(coin.name, Modifier.padding(start = 9.dp).widthIn(max = 130.dp), style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                                }
-                            }
-                        }
-                    }
-                }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val problem = error
+                if (problem != null) Text(problem, color = Tone.Alert)
+                else if (granted) LiveResult(found, found?.sureId?.let { owned[it] } ?: 0, ready, auto, message, waiting = (shown?.takes ?: 0) < PATIENCE, onAdd = { add(it) }) { coin -> val crop = shown?.crop; shown = null; add(coin.id, crop) }
             }
             Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (session.isEmpty()) return@Row
                 Text("${session.size}", style = MaterialTheme.typography.displayMedium)
                 Text((if (session.size == 1) "sumada" else "sumadas") + "\núltima: ${name(session.last().coinId)}", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = Tone.Soft, maxLines = 2)
                 RoundIcon(Icons.AutoMirrored.Filled.Undo, "Deshacer la última", glyph = 24.dp) { undo() }
+            }
+        }
+    }
+}
+
+/** Lo que dice el escáner sobre la moneda que tiene delante. */
+@Composable
+internal fun LiveResult(found: CoinScanner.Found?, quantity: Int, ready: Boolean, auto: Boolean, message: String?, waiting: Boolean, onAdd: (String) -> Unit, onPick: (Coin) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        when {
+            !ready -> Text("Preparando el reconocedor…", style = MaterialTheme.typography.titleMedium)
+            found == null -> Text(message ?: "Pon una moneda en el círculo, con el dibujo hacia arriba.", style = MaterialTheme.typography.titleMedium)
+            found.verdict == CoinVerdict.SURE -> {
+                val id = found.sureId!!; val name = Catalog.find(id)?.name ?: id
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                        Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(when { auto && message != null -> message; quantity == 0 -> "Nueva: te faltaba"; else -> "Ya tienes $quantity" }, color = if (quantity == 0) Tone.Corn else Tone.Soft, maxLines = 2)
+                    }
+                    if (!auto) RoundIcon(CoinIcons.Plus, "Sumar $name", size = 72.dp, glyph = 32.dp, color = Tone.Corn, tint = Tone.Ink, shape = Octagon) { onAdd(id) }
+                }
+            }
+            found.verdict == CoinVerdict.SHIELD -> Text("Este es el escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
+            waiting -> Text("Comprobando, mantenla quieta…", style = MaterialTheme.typography.titleMedium)
+            else -> {
+                Text(if (found.verdict == CoinVerdict.UNKNOWN) "No la reconozco. ¿Es alguna de estas?" else "No estoy seguro. ¿Cuál es?", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    found.options.forEach { coin ->
+                        Row(Modifier.height(64.dp).press(CircleShape) { onPick(coin) }.background(Tone.Hollow).padding(start = 5.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CoinImage(coin.id, Modifier.size(54.dp), small = true, own = false, described = false)
+                            Text(coin.name, Modifier.padding(start = 9.dp).widthIn(max = 130.dp), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        }
+                    }
+                }
             }
         }
     }

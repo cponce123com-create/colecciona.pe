@@ -5,7 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,6 +22,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -108,6 +115,26 @@ class ScreensTest {
         compose.onNodeWithText("Guardar monedas").performClick(); settle(3000)
         assertEquals("6 monedas guardadas, 1 nueva.", said.single())
         assertEquals(1, runBlocking { base.counts().snapshot().first { it.coinId == "rec-03" }.quantity })
+        // Las fotos recién aprendidas, tomadas giradas, quedan derechas y listas para el álbum.
+        assertEquals(6, CoinReferences.files(context).size)
+        runBlocking { CoinArt.prepare(context) }
+        val sheet = Bitmap.createBitmap(900, 600, Bitmap.Config.ARGB_8888); val paper = Canvas(sheet); paper.drawColor(0xFF5A0F22.toInt())
+        listOf("fau-03", "rop-06", "fau-08", "rec-03", "muj-01", "rop-25").forEachIndexed { i, id -> paper.drawBitmap(CoinArt.own(context, id)!!, null, android.graphics.RectF(300f * (i % 3), 300f * (i / 3), 300f * (i % 3) + 300, 300f * (i / 3) + 300), android.graphics.Paint(3)) }
+        save(sheet, "11-enderezadas")
+    }
+    @Test fun liveResults() {
+        fun found(verdict: CoinVerdict, vararg ids: String) = CoinScanner.Found(android.graphics.Rect(0, 0, 10, 10), ids.map { CoinCandidate(it, .8f, 1f, .5f) }, verdict)
+        show { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) { listOf(
+            Triple(found(CoinVerdict.SURE, "fau-08"), 0, false), Triple(found(CoinVerdict.SURE, "con-07"), 3, false), Triple(found(CoinVerdict.DOUBTFUL, "rop-10", "rop-05", "rop-19"), 0, false), Triple(found(CoinVerdict.SHIELD, "anverso"), 0, false), Triple(null, 0, false)
+        ).forEach { (one, quantity, auto) -> Box(Modifier.fillMaxWidth().height(114.dp)) { LiveResult(one, quantity, true, auto, null, waiting = false, onAdd = {}) {} } } } }
+        shot("12-resultados")
+        compose.onNodeWithText("Nueva: te faltaba").assertIsDisplayed()
+    }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun smallPhoneWithLargeText() {
+        show { Colecciona(base.counts(), film = false) }
+        shot("13-chico-inicio"); tap("Álbum"); settle(700); shot("14-chico-album"); tap("Tumi de Oro"); settle(900); shot("15-chico-moneda")
+        tap("Volver"); tap("Inicio"); tap("Compartir"); settle(1500); shot("16-chico-compartir")
+        compose.onNodeWithText("Repetidas").assertIsDisplayed()
     }
     @Test fun albumPages() {
         val counts = runBlocking { base.counts().snapshot() }.associate { it.coinId to it.quantity }

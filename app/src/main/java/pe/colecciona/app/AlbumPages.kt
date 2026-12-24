@@ -25,14 +25,17 @@ import kotlin.math.sin
 /** Qué hojas lleva el álbum que se comparte, además de la carátula. */
 internal data class AlbumParts(val catalog: Boolean = true, val missing: Boolean = true, val spare: Boolean = true)
 
-/** Una moneda en una hoja. [badge] es el número de la esquina; 0 no muestra ninguno. */
-internal data class PageCoin(val coin: Coin, val owned: Boolean, val badge: Int)
+/** Una moneda en una hoja. [badge] es el número de la esquina; 0 no muestra ninguno. [faded] la deja como un hueco por llenar. */
+internal data class PageCoin(val coin: Coin, val owned: Boolean, val badge: Int, val faded: Boolean = !owned)
 /** Un grupo con título. Los grupos de una sola fila pueden compartirla: [column] dice dónde empieza y [span] cuánto ocupa. */
 internal data class PageGroup(val title: String, val note: String, val coins: List<PageCoin>, val column: Int = 0, val span: Int = AlbumPages.COLUMNS)
 internal sealed interface AlbumPage {
     data class Cover(val name: String, val coins: List<Coin>, val owned: Set<String>, val spare: Int, val hero: String) : AlbumPage
     /** Cada elemento de [bands] ocupa el ancho de la hoja. */
-    data class Sheet(val bands: List<List<PageGroup>>, val number: Int, val total: Int) : AlbumPage
+    data class Sheet(val bands: List<List<PageGroup>>, val number: Int, val total: Int) : AlbumPage {
+        /** Con pocas monedas se dibujan más grandes para aprovechar la hoja. */
+        val columns: Int get() = if (bands.size == 1 && bands.single().size == 1 && bands.single().single().coins.size <= 9) 3 else AlbumPages.COLUMNS
+    }
 }
 
 /** Reparte la colección en hojas verticales de 4:5, el formato que mejor se ve en el muro de Facebook. */
@@ -60,7 +63,7 @@ internal object AlbumPages {
             }
             sheets += pack(join(groups.flatMap(::split)))
         }
-        if (parts.missing && missing.isNotEmpty()) sheets += pack(split(PageGroup("Busco estas", "${missing.size}", missing.map { PageCoin(it, false, 0) })).map { listOf(it) })
+        if (parts.missing && missing.isNotEmpty()) sheets += pack(split(PageGroup("Busco estas", "${missing.size}", missing.map { PageCoin(it, false, 0, faded = false) })).map { listOf(it) })
         if (parts.spare && spare.isNotEmpty()) sheets += pack(split(PageGroup("Tengo para canjear", "${spare.sumOf { quantity(it) - 1 }}", spare.map { PageCoin(it, true, quantity(it) - 1) })).map { listOf(it) })
         val hero = (owned.firstOrNull { it.id == "esp-01" } ?: owned.firstOrNull() ?: coins.first()).id
         return listOf(AlbumPage.Cover(name.trim(), coins, owned.map { it.id }.toSet(), spare.sumOf { quantity(it) - 1 }, hero)) + sheets.mapIndexed { i, bands -> AlbumPage.Sheet(bands, i + 2, sheets.size + 1) }
@@ -142,7 +145,7 @@ internal class AlbumPainter(private val context: Context) {
     private fun cover(canvas: Canvas, page: AlbumPage.Cover) {
         val w = AlbumPages.WIDTH.toFloat(); val cx = w / 2; val cy = 640f
         // Sello de agua: el escudo de la moneda, enorme y casi del color del paño.
-        canvas.save(); canvas.rotate(-12f, cx, 900f); picture(canvas, CoinArt.reference(context, "escudo", CoinArt.Face.SHIELD), cx + 60, 900f, 1380f, alpha = 26, gray = true); canvas.restore()
+        canvas.save(); canvas.rotate(-12f, cx, 900f); picture(canvas, CoinArt.reference(context, "escudo", CoinArt.Face.SHIELD), cx + 60, 900f, 1380f, alpha = 34, gray = true); canvas.restore()
         val heading = if (page.name.isEmpty()) "Mi álbum de monedas" else "Álbum de ${page.name}"
         canvas.drawText(heading, cx, 150f, fit(heading, letters(title, 92f, ALPACA, Paint.Align.CENTER), w - 2 * MARGIN))
         canvas.drawText("Monedas de un sol del Perú", cx, 208f, letters(plain, 34f, SOFT, Paint.Align.CENTER))
@@ -181,38 +184,40 @@ internal class AlbumPainter(private val context: Context) {
     }
 
     private fun sheet(canvas: Canvas, page: AlbumPage.Sheet) {
-        val heights = page.bands.map { band -> AlbumPages.TITLE + AlbumPages.ROW * band.maxOf { AlbumPages.rows(it.coins.size) } }
-        val rows = page.bands.sumOf { band -> band.maxOf { AlbumPages.rows(it.coins.size) } }
+        val columns = page.columns; val grow = AlbumPages.COLUMNS / columns.toFloat(); val high = AlbumPages.ROW * grow
+        fun lines(band: List<PageGroup>) = band.maxOf { (it.coins.size + columns - 1) / columns }
+        val rows = page.bands.sumOf { lines(it) }; val used = page.bands.size * AlbumPages.TITLE + rows * high
         // El espacio que sobra se reparte entre las filas para que la hoja no quede vacía abajo.
-        val air = min(34f, (AlbumPages.ROOM - heights.sum()).coerceAtLeast(0f) / rows)
-        var y = 60f; val cell = (AlbumPages.WIDTH - 2 * MARGIN) / AlbumPages.COLUMNS
+        val air = min(34f, (AlbumPages.ROOM - used).coerceAtLeast(0f) / rows)
+        var y = 60f; val cell = (AlbumPages.WIDTH - 2 * MARGIN) / columns
         for (band in page.bands) {
             for (group in band) {
-                val left = MARGIN + group.column * cell; val right = left + group.span * cell - (if (group.column + group.span < AlbumPages.COLUMNS) 26 else 0)
+                val span = if (columns == AlbumPages.COLUMNS) group.span else columns
+                val left = MARGIN + group.column * cell; val right = left + span * cell - (if (group.column + span < columns) 26 else 0)
                 val note = letters(bold, 34f, SOFT, Paint.Align.RIGHT); val noteWidth = note.measureText(group.note)
-                val compact = group.span == 1
+                val compact = span == 1
                 if (!compact) canvas.drawText(group.note, right, y + 42, note)
                 val head = fit(group.title, letters(bold, 46f, ALPACA), right - left - (if (compact) 0f else noteWidth + 24)); canvas.drawText(group.title, left, y + 42, head)
                 val gap = 5f; val step = (right - left + gap) / group.coins.size.coerceAtLeast(1)
                 group.coins.forEachIndexed { i, one -> canvas.drawRoundRect(RectF(left + i * step, y + 58, left + (i + 1) * step - gap, y + 70), 3f, 3f, fill(if (one.owned) CORN else RIDGE)) }
-                group.coins.forEachIndexed { i, one -> coin(canvas, one, left + (i % AlbumPages.COLUMNS + .5f) * cell, y + AlbumPages.TITLE + (i / AlbumPages.COLUMNS) * (AlbumPages.ROW + air) + 88, cell) }
+                group.coins.forEachIndexed { i, one -> coin(canvas, one, left + (i % columns + .5f) * cell, y + AlbumPages.TITLE + (i / columns) * (high + air) + 87 * grow, cell, grow) }
             }
-            y += AlbumPages.TITLE + band.maxOf { AlbumPages.rows(it.coins.size) } * (AlbumPages.ROW + air)
+            y += AlbumPages.TITLE + lines(band) * (high + air)
         }
         signature(canvas, "${page.number} de ${page.total}")
     }
 
-    private fun coin(canvas: Canvas, one: PageCoin, x: Float, y: Float, cell: Float) {
-        val r = 86f
+    private fun coin(canvas: Canvas, one: PageCoin, x: Float, y: Float, cell: Float, grow: Float) {
+        val r = 85f * grow
         canvas.drawCircle(x, y + 2, r, fill(RIDGE)); canvas.drawCircle(x, y, r, fill(HOLLOW))
         canvas.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, y - r, 0f, y, 0x80000000.toInt(), 0, Shader.TileMode.CLAMP) })
-        picture(canvas, CoinArt.load(context, one.coin.id), x, y, 2 * r - 10, alpha = if (one.owned) 255 else 76, gray = !one.owned)
+        picture(canvas, CoinArt.load(context, one.coin.id), x, y, 2 * r - 10, alpha = if (one.faded) 84 else 255, gray = one.faded)
         if (one.badge > 0) {
             val text = letters(bold, 27f, INK, Paint.Align.CENTER); val label = "${one.badge}"; val half = maxOf(20f, text.measureText(label) / 2 + 12)
             val bx = x + r * .74f; val by = y + r * .74f
             canvas.drawRoundRect(RectF(bx - half, by - 20, bx + half, by + 20), 20f, 20f, fill(CORN)); canvas.drawText(label, bx, by + 9.5f, text)
         }
-        val name = one.coin.name; val paint = letters(plain, 25f, if (one.owned) ALPACA else SOFT)
+        val name = one.coin.name; val paint = letters(plain, 25f * (1 + (grow - 1) * .7f), if (one.faded) SOFT else ALPACA)
         val layout = StaticLayout.Builder.obtain(name, 0, name.length, paint, (cell - 14).toInt()).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
         canvas.save(); canvas.translate(x - (cell - 14) / 2, y + r + 10); layout.draw(canvas); canvas.restore()
     }

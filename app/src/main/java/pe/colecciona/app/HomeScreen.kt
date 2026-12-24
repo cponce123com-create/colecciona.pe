@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -53,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -111,13 +111,15 @@ internal fun PileView(pile: CoinPile, modifier: Modifier) {
     LaunchedEffect(pile.tick) { pile.run() }
     Canvas(modifier) {
         val time = pile.now; val side = size.minDimension; val middle = Offset(size.width / 2, size.height / 2)
-        pile.drops.forEach { d ->
+        pile.drops.forEachIndexed { order, d ->
             val t = if (d.millis == 0) 1f else if (d.start < 0) 0f else ((time - d.start) / (d.millis * 1e6f)).coerceIn(0f, 1f)
             val p = fall.transform(t); val left = 1 - p
             val at = middle + Offset(side * d.dx * (1 + 5 * left), side * d.dy - side * .46f * left)
             val grow = 1 + .55f * left; val alpha = (t / .35f).coerceIn(0f, 1f)
-            if (alpha <= 0f) return@forEach
-            if (p > .2f) coinShadow(at + Offset(0f, side * .1f * left), side / 2 * grow, .42f * alpha * p)
+            if (alpha <= 0f) return@forEachIndexed
+            // Solo la de abajo y las que caen hacen sombra; si no, se sumarían hasta quedar negras.
+            val shade = if (order == 0) .4f else if (p < 1f) .34f * alpha * p else .1f
+            if (p > .2f) coinShadow(at + Offset(0f, side * .1f * left), side / 2 * grow, shade)
             withTransform({ translate(at.x, at.y); rotate(d.turn - 50 * left, Offset.Zero); scale(grow, grow, Offset.Zero) }) {
                 val half = (side / 2).roundToInt()
                 drawImage(d.image, dstOffset = IntOffset(-half, -half), dstSize = IntSize(half * 2, half * 2), alpha = alpha, filterQuality = FilterQuality.Medium)
@@ -191,7 +193,7 @@ internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, onFilmEnd: 
     val ui by animateFloatAsState(if (playFilm) 0f else 1f, tween(650, easing = settle), label = "interfaz")
     val hero = Catalog.find(heroId)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tall = maxHeight; val ring: Dp = minOf(maxWidth - 44.dp, tall * .43f, 400.dp)
+        val tall = maxHeight; val ring: Dp = minOf(maxWidth - 44.dp, tall * .41f, 400.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !playFilm).padding(bottom = 128.dp)) {
             Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.graphicsLayer {
@@ -229,7 +231,7 @@ internal fun HomeScreen(counts: Map<String, Int>, playFilm: Boolean, onFilmEnd: 
                     Catalog.shownSeries(AppSettings.silver).forEach { series ->
                         val members = coins.filter { Catalog.seriesOf(it).id == series.id }
                         val front = members.sortedByDescending { (counts[it.id] ?: 0) > 0 }.take(3)
-                        Column(Modifier.width(140.dp).press(RoundedCornerShape(16.dp), label = "Ver la serie") { onSeries(series.id) }) {
+                        Column(Modifier.width(140.dp).press(RectangleShape, label = "Ver la serie") { onSeries(series.id) }) {
                             Box(Modifier.height(74.dp).fillMaxWidth()) {
                                 front.indices.reversed().forEach { i -> CoinImage(front[i].id, Modifier.offset(x = (30 * i).dp, y = 2.dp).size(70.dp).alpha(if (i == 2) .6f else 1f), small = true, missing = (counts[front[i].id] ?: 0) == 0, described = false) }
                             }
@@ -265,5 +267,5 @@ internal fun placeAndYear(coin: Coin): String = if (coin.region == "Perú" || co
 /** Título de serie sin las palabras que se repiten en todas. */
 internal fun shortTitle(series: Catalog.Series): String = when (series.id) {
     "rec" -> "Recursos Naturales"; "fau" -> "Fauna Silvestre Amenazada"; "muj" -> "La Mujer en la Independencia"
-    "cer" -> "Cerámica Precolombina"; "bic" -> "Bicentenario en plata"; "pla" -> "Otras de plata"; else -> series.title
+    "cer" -> "Cerámica Precolombina"; "esp" -> "Conmemorativas"; "bic" -> "Bicentenario en plata"; "pla" -> "Otras de plata"; else -> series.title
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.colecciona.app.R
@@ -41,7 +42,7 @@ private val Colors = darkColorScheme(
     outline = Tone.Soft, outlineVariant = Tone.Ridge, error = Tone.Alert, onError = Tone.Ink
 )
 
-private fun title(size: Int, line: Int, weight: FontWeight = FontWeight.Bold) = TextStyle(fontFamily = Gabarito, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+private fun title(size: Int, line: Int, weight: FontWeight = FontWeight.Bold) = TextStyle(fontFamily = Gabarito, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, lineBreak = LineBreak.Heading)
 private fun body(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = Instrument, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 private val Letters = Typography(
     displayLarge = title(66, 66, FontWeight.ExtraBold), displayMedium = title(42, 44, FontWeight.ExtraBold), displaySmall = title(33, 35),

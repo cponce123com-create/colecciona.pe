@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
@@ -86,7 +87,7 @@ internal fun rememberCloth(): Brush {
 internal fun Cloth(modifier: Modifier = Modifier, color: Color = Tone.Cloth, relief: String? = null, content: @Composable BoxScope.() -> Unit) {
     val cloth = rememberCloth()
     Box(modifier.background(color).drawBehind { drawRect(cloth) }) {
-        if (relief != null) CoinImage(relief, Modifier.size(620.dp).align(Alignment.Center).offset(x = (-60).dp, y = 190.dp).graphicsLayer { rotationZ = -14f }.alpha(.09f), described = false)
+        if (relief != null) CoinImage(relief, Modifier.align(Alignment.Center).requiredSize(760.dp).offset(x = (-40).dp, y = 170.dp).graphicsLayer { rotationZ = -14f }.alpha(.09f), described = false)
         CompositionLocalProvider(LocalContentColor provides Tone.Alpaca) { content() }
     }
 }
@@ -149,8 +150,8 @@ internal fun CoinImage(coinId: String, modifier: Modifier = Modifier, missing: B
 
 /** Sombra suave bajo una moneda, dibujada con un degradado para que funcione en todos los Android. */
 internal fun DrawScope.coinShadow(center: Offset, radius: Float, strength: Float = .5f) {
-    val c = center + Offset(radius * .02f, radius * .07f); val reach = radius * 1.12f
-    drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = strength), .84f to Color.Black.copy(alpha = strength), 1f to Color.Transparent, center = c, radius = reach), reach, c)
+    val c = center + Offset(radius * .02f, radius * .06f); val reach = radius * 1.16f
+    drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = strength), .8f to Color.Black.copy(alpha = strength), .9f to Color.Black.copy(alpha = strength * .4f), 1f to Color.Transparent, center = c, radius = reach), reach, c)
 }
 
 /** El hueco de la bandeja donde va cada moneda. */
