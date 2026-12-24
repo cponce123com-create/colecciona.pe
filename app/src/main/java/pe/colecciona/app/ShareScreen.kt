@@ -142,9 +142,9 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val tall = maxHeight - 34.dp; val wide = minOf(tall * .8f, maxWidth - 72.dp)
+            val tall = maxHeight - 34.dp; val wide = minOf(tall * .8f, maxWidth - 72.dp); val side = (maxWidth - wide) / 2
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
-                HorizontalPager(pager, contentPadding = PaddingValues(horizontal = (maxWidth - wide) / 2), pageSpacing = 14.dp, beyondViewportPageCount = 1) { index ->
+                HorizontalPager(pager, contentPadding = PaddingValues(horizontal = side), pageSpacing = 14.dp, beyondViewportPageCount = 1) { index ->
                     val page = pages.getOrNull(index)
                     val picture by produceState<Bitmap?>(null, page) { value = null; if (page != null) value = withContext(Dispatchers.IO) { drawing.withLock { runCatching { AlbumPainter(context).paint(page, .6f) }.getOrNull() } } }
                     Box(Modifier.fillMaxWidth().aspectRatio(.8f).graphicsLayer {
