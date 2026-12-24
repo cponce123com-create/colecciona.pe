@@ -6,7 +6,7 @@
 pip install -r experiments/reconocedor/requirements.txt
 python experiments/reconocedor/entrenar.py            # cerca de hora y media
 python experiments/reconocedor/entrenar.py 40 /tmp/x  # prueba corta, no toca la app
-python experiments/reconocedor/reales.py copia.zip    # después: enseña con fotos reales y genera el modelo final
+python experiments/reconocedor/reales.py copia1.zip copia2.zip nombres.json    # después: enseña con fotos reales y genera el modelo final
 ```
 
 ## Fotos reales
@@ -23,6 +23,19 @@ Examen con 57 fotos reales que la red de examen no vio (una sola toma):
 | Fotos reales de diseños quitados de la red, aceptadas por error | — | 0 de 12 |
 
 El modelo publicado se entrenó después con todas las fotos, así que ya no se puede examinar con ellas. En monedas simuladas muy gastadas la seguridad en una toma bajó un poco (de 56 % a 44 %): se priorizó lo que mejora con fotos reales. Las fotos vienen de un solo celular, y muchas etiquetas partieron de lo que la propia app sugirió.
+
+### Segundo lote: 134 fotos nuevas (24 de diciembre de 2026)
+
+Se examinó con 132 de ellas, partidas en dos mitades: cada red se midió solo con la mitad que no vio. Se excluyeron dos fotos de una Estela de Raimondi cuyo dibujo no coincide con el oficial y se corrigió una etiqueta.
+
+| Una sola toma | Modelo anterior | Solo afinar | Afinar y promediar (publicado) |
+|:--|--:|--:|--:|
+| Nombre correcto | 128 | 130 | 130 |
+| Reconocidas con seguridad | 117 | 121 | 119 |
+| Nombre equivocado dado como seguro | 0 | 1 | 0 |
+| Fotos de diseños quitados de la red, aceptadas por error (de 27) | 0 | 2 | 1 |
+
+La mejora es pequeña: con este número de fotos, dos aciertos más pueden ser azar. Afinar sin más reconocía algo mejor, pero inventaba más nombres; por eso `promediar` mezcla la red nueva (35 %) con la que ya usaba la app. Cada diseño pesa parecido en el entrenamiento aunque tenga más fotos.
 
 ## Cómo funciona
 

@@ -74,6 +74,10 @@ class ScreensTest {
         settle(9000); shot("02-inicio")
         compose.onNodeWithText("48").assertIsDisplayed(); compose.onNodeWithText("de 57\ndiseños").assertIsDisplayed()
     }
+    @Test fun staysUpright() {
+        val info = context.packageManager.getActivityInfo(android.content.ComponentName(context, MainActivity::class.java), 0)
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+    }
     @Test fun albumAndCoin() {
         show { Colecciona(base.counts(), film = false) }
         tap("Álbum"); settle(900); shot("03-album")
