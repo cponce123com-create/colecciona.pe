@@ -49,6 +49,22 @@ class CoinVisionTest {
         assertEquals(expected.map { it.third }, circles.map { rank(image, it).first().coinId })
     }
 
+    /** Imita el desgaste sobre la foto real: borra el detalle y deja la silueta. */
+    private fun worn(image: GrayImage, radius: Int) = GrayImage(image.width, image.height, ByteArray(image.pixels.size) { i ->
+        val around = ArrayList<Int>()
+        for (dy in -radius..radius) for (dx in -radius..radius) around.add(image.at((i / image.width + dy).coerceIn(0, image.height - 1) * image.width + (i % image.width + dx).coerceIn(0, image.width - 1)))
+        around.sort(); around[around.size / 2].toByte()
+    })
+
+    @Test fun recognisesWornVersionsOfRealCoins() {
+        for ((name, id) in listOf("suri" to "fau-07", "luna_pizarro" to "con-07")) {
+            val image = worn(photo(name), 2); val circle = CircleFinder.find(image, minRadius = .28f, limit = 1, side = 240).single()
+            val ranking = rank(image, circle)
+            assertEquals(id, ranking.first().coinId)
+            assertEquals(CoinVerdict.SURE, CoinClassifier.verdict(ranking))
+        }
+    }
+
     @Test fun emptyTableHasNoCoins() {
         assertTrue(CircleFinder.find(GrayImage(400, 300, ByteArray(120000) { 90 })).isEmpty())
         assertTrue(CircleFinder.find(GrayImage(400, 300, ByteArray(120000) { if (it % 400 < 200) 20 else -30 })).isEmpty())
@@ -63,12 +79,14 @@ class CoinVisionTest {
 
     @Test fun confirmedPhotoImprovesItsOwnDesign() {
         val image = photo("luna_pizarro"); val circle = CircleFinder.find(image, minRadius = .28f, limit = 1).single()
-        val field = ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)
-        val lesson = model.study(field, "con-07")!!
+        val lesson = model.study(image, circle, "con-07")!!
         val taught = model.withLessons(listOf(lesson)).rank(image, circle, false).first()
         assertEquals("con-07", taught.coinId)
-        assertTrue(taught.similarity > rank(image, circle).first().similarity)
-        assertNull(model.study(field, "no-existe"))
+        assertTrue(taught.evidence > rank(image, circle).first().evidence + 3)
+        assertNull(model.study(image, circle, "no-existe"))
+        // Recordar una moneda no debe arrastrar a otra distinta hacia ese nombre.
+        val other = photo("suri"); val otherCircle = CircleFinder.find(other, minRadius = .28f, limit = 1).single()
+        assertEquals("fau-07", model.withLessons(listOf(lesson)).rank(other, otherCircle, false).first().coinId)
     }
 
     private fun ranking(vararg evidence: Pair<String, Float>) = CoinClassifier.withCertainty(evidence.map { (id, value) -> CoinCandidate(id, .5f, value) })
