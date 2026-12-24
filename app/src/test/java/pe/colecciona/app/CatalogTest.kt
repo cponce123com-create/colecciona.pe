@@ -17,6 +17,13 @@ class CatalogTest {
         assertTrue(coins.all { Catalog.issueDate(it) == "24 de julio de 2013" })
         assertTrue(coins.all { Catalog.sourceOf(it).endsWith("circular-029-2013-bcrp.pdf") })
     }
+    @Test fun mintAnniversaryCoinIsRegisteredWithItsNorm() {
+        val coin = Catalog.coins.single { it.id == "esp-01" }
+        assertEquals("Casa Nacional de Moneda", coin.name)
+        assertEquals("20 de agosto de 2015", Catalog.issueDate(coin))
+        assertTrue(!Catalog.isSilver(coin) && Catalog.sourceOf(coin).contains("elperuano.pe"))
+        assertTrue(PairImages.get(coin)?.obverse == false)
+    }
     @Test fun newSilverCoinsHaveOfficialSourcesAndDates() {
         val additions = Catalog.coins.filter { it.id in setOf("pla-07", "pla-08", "pla-09", "pla-10") }
         assertEquals(4, additions.size)
@@ -24,8 +31,8 @@ class CatalogTest {
         assertEquals("4 de julio de 2018", Catalog.issueDate(additions.single { it.id == "pla-10" }))
     }
     @Test fun seriesHasUniqueStableIdsAndSequentialNumbers() {
-        assertEquals(75, Catalog.coins.size)
-        assertEquals(listOf(26, 3, 10, 9, 3, 5, 9, 10), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
+        assertEquals(76, Catalog.coins.size)
+        assertEquals(listOf(26, 3, 10, 9, 3, 5, 1, 9, 10), Catalog.seriesList.map { series -> Catalog.coins.count { Catalog.seriesOf(it).id == series.id } })
         assertEquals(11, Catalog.seriesList.single { it.id == "cer" }.expected)
         assertTrue(Catalog.isSilver(Catalog.coins.single { it.id == "bic-01" }))
         assertTrue(!Catalog.isSilver(Catalog.coins.single { it.id == "rop-01" }))

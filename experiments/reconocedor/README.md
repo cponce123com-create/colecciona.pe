@@ -6,7 +6,23 @@
 pip install -r experiments/reconocedor/requirements.txt
 python experiments/reconocedor/entrenar.py            # cerca de hora y media
 python experiments/reconocedor/entrenar.py 40 /tmp/x  # prueba corta, no toca la app
+python experiments/reconocedor/reales.py copia.zip    # después: enseña con fotos reales y genera el modelo final
 ```
+
+## Fotos reales
+
+`reales.py` recibe el ZIP de «Exportar copia con fotos», quita repetidas, endereza cada moneda, deja una hoja para revisar los nombres a ojo (el aviso automático no detectó las dos etiquetas equivocadas de este lote) y afina las tres etapas. Las fotos son de su dueño y **no se guardan en el repositorio**. El modelo actual usa 103 fotos de 47 diseños, más `esp-01`, que se aprendió solo de fotos porque no tiene lámina.
+
+Examen con 57 fotos reales que la red de examen no vio (una sola toma):
+
+| | Antes | Con fotos reales y segundo vistazo |
+|:--|--:|--:|
+| 38 fotos de 16 diseños sin ninguna foto real en el entrenamiento, seguras | 66 % | 79 % |
+| 19 fotos distintas de diseños que sí tenían otra foto, seguras | 58 % | 84 % |
+| Nombres equivocados dados como seguros | 0 | 0 |
+| Fotos reales de diseños quitados de la red, aceptadas por error | — | 0 de 12 |
+
+El modelo publicado se entrenó después con todas las fotos, así que ya no se puede examinar con ellas. En monedas simuladas muy gastadas la seguridad en una toma bajó un poco (de 56 % a 44 %): se priorizó lo que mejora con fotos reales. Las fotos vienen de un solo celular, y muchas etiquetas partieron de lo que la propia app sugirió.
 
 ## Cómo funciona
 
@@ -16,8 +32,9 @@ python experiments/reconocedor/entrenar.py 40 /tmp/x  # prueba corta, no toca la
 4. **Puntos distintivos.** Para cada moneda se eligen 64 lugares cuyo relieve se ve casi siempre en ella y casi nunca en las demás. Las seis candidatas más parecidas pasan esta comprobación: un punto cuenta si aparece cerca de donde debe y si su corrimiento encaja con el de los otros puntos.
 5. **Red neuronal («el cerebro»).** 293 mil pesos en 8 bits, ejecutados en Kotlin puro (`CoinNet`). Se entrenó con unas 100 mil imágenes: monedas nuevas, gastadas hasta casi quedar la silueta, manchadas, con reflejo, y «ninguna» (mezclas de diseños, monedas mal orientadas y texturas). El desgaste simulado aplana lo alto, borra el detalle interior, conserva la silueta y acumula suciedad en los bordes.
 6. **Certeza calibrada.** Parecido, puntos y red se juntan en una certeza de 0 a 1 que compite contra las demás candidatas y contra «no es ninguna del catálogo». Los ejemplos de «desconocida» salen de otra red que nunca vio nueve diseños.
-7. **Varias tomas.** La cámara suma la evidencia de tomas seguidas.
-8. **Memoria.** Cuando el usuario confirma una moneda a mano, la app guarda la huella que la red hace de esa pieza. La misma pieza ronda 0,93 de parecido; otro diseño solo pasa de 0,67 una vez de cada mil.
+7. **Segundo vistazo.** Si queda en duda, la red prueba la moneda en 36 giros y afina los dos mejores. Muchas dudas eran monedas conocidas cuyo giro se adivinó mal.
+8. **Varias tomas.** La cámara suma la evidencia de tomas seguidas.
+9. **Memoria.** Cuando el usuario confirma una moneda a mano, la app guarda la huella que la red hace de esa pieza. La misma pieza ronda 0,93 de parecido; otro diseño solo pasa de 0,67 una vez de cada mil.
 
 ## Resultados
 
@@ -42,4 +59,4 @@ Las mezclas artificiales no existen en la realidad; se incluyen porque muestran 
 
 **Qué se probó y no ayudó:** más puntos por moneda (90 y 140), puntos menos estrictos, ajustar los puntos con las fotos del usuario y reentrenar el parecido general con más desgaste.
 
-**Límites:** casi todo se midió con el mismo simulador que genera el entrenamiento, así que las cifras reales pueden ser menores. Solo hay dos fotos reales y se usaron para elegir ajustes, aunque no para entrenar. Lo que más mejoraría el modelo son fotos reales de monedas gastadas de cada diseño.
+**Límites:** casi todo se midió con el mismo simulador que genera el entrenamiento, así que las cifras reales pueden ser menores. Las tablas de esta sección son de la versión anterior a las fotos reales.

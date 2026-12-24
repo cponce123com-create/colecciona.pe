@@ -11,8 +11,9 @@ El comparador anterior reducía la moneda a 16×16 píxeles y comparaba brillos.
 3. `CoinClassifier` compara con el modelo de `coin_model.bin` y elige las seis más parecidas.
 4. `CoinNet`, una red neuronal pequeña entrenada con monedas nuevas y gastadas, da su opinión sobre la imagen con el contraste igualado (`CoinView`).
 5. `PointMap` comprueba los 64 puntos distintivos de cada candidata. Las tres señales forman la certeza: *segura*, *dudosa*, *cara del escudo* o *no reconocida*.
-6. En vivo, `EvidenceAccumulator` junta varias tomas antes de decidir. Los puntos que coinciden se dibujan sobre la moneda.
-7. Lo que el usuario confirma a mano se guarda como ejemplo: acerca ese diseño a sus monedas reales y la app recuerda la huella de esa pieza.
+6. Si queda en duda, un segundo vistazo prueba todos los giros con la red.
+7. En vivo, `EvidenceAccumulator` junta varias tomas antes de decidir. Los puntos que coinciden se dibujan sobre la moneda.
+8. Lo que el usuario confirma a mano se guarda como ejemplo: acerca ese diseño a sus monedas reales y la app recuerda la huella de esa pieza. Una foto que es con claridad otro diseño no se usa para aprender.
 
 Todo ocurre en el teléfono y sin internet. Los resultados y el entrenamiento están en [`experiments/reconocedor`](../experiments/reconocedor/README.md).
 

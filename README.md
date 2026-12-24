@@ -39,7 +39,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 <a id="catalogo"></a>
 ## ◉ Catálogo numismático
 
-El catálogo actual contiene **75 fichas** organizadas en ocho grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
+El catálogo actual contiene **76 fichas** organizadas en nueve grupos. Los espacios previstos de una serie incompleta se distinguen de las monedas que ya tienen ficha.
 
 | Serie o grupo | Fichas incluidas |
 |:--|--:|
@@ -49,9 +49,10 @@ El catálogo actual contiene **75 fichas** organizadas en ocho grupos. Los espac
 | Constructores de la República | 9 |
 | La Mujer en el Proceso de Independencia | 3 |
 | Cerámica Precolombina Peruana | 5 |
+| Conmemorativas de un sol | 1 |
 | Bicentenario · monedas de plata | 9 |
 | Otras conmemorativas de plata | 10 |
-| **Total** | **75** |
+| **Total** | **76** |
 
 Las especificaciones técnicas se guardan por moneda en [`coin_specs.json`](app/src/main/assets/coin_specs.json). La fecha de circulación y el año de acuñación se tratan como datos diferentes; los campos sin respaldo aparecen **por verificar**. Tener una ficha no significa que todos sus datos o imágenes estén completos.
 

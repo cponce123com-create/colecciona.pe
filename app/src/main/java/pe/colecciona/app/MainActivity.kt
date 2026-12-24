@@ -428,7 +428,7 @@ private fun CoinDetail(coin: Coin, quantity: Int, add: () -> Unit, remove: () ->
         Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surface)), RoundedCornerShape(22.dp)).clickable { enlarged = true }, contentAlignment = Alignment.Center) { CoinPhoto(coin, 176, showPersonal) }
         Text(if (hasPersonal && showPersonal) "Tu foto · toca para ampliar" else if (coin.id.startsWith("fau-") || PairImages.get(coin) != null) "Imagen de referencia · toca para ampliar" else if ((coin.id.startsWith("rop-") || coin.id.startsWith("muj-") || coin.id == "con-03")) "Imagen de referencia BCRP · toca para ampliar" else "Imagen de esta moneda pendiente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (hasPersonal && hasReference) TextButton(onClick = { showPersonal = !showPersonal }) { Text(if (showPersonal) "Ver imagen de referencia" else "Ver mi foto") }
-        PairImages.get(coin)?.let { pair ->
+        PairImages.get(coin)?.takeIf { it.obverse }?.let { pair ->
             val source = ImageBitmap.imageResource(pair.resource)
             val side = minOf(source.width / 2, source.height)
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

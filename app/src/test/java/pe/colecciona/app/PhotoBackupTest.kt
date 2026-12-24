@@ -69,5 +69,18 @@ class PhotoBackupTest {
             assertTrue(photo.exists()); assertFalse(journal.exists())
         } finally { photo.delete(); journal.delete(); db.close() }
     }
-
+    @Test fun restoringTheSameCopyTwiceDoesNotDuplicatePhotos() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, CollectionDatabase::class.java).allowMainThreadQueries().build()
+        val folder = File(context.filesDir, "coin-references").apply { deleteRecursively(); mkdirs() }
+        fun copy(turn: Int): PhotoBackup.Prepared {
+            val directory = File(context.cacheDir, "restore-test-$turn").apply { mkdirs() }
+            // La copia ya trae una foto repetida, y otra igual con distinto diseño que sí se conserva.
+            val files = listOf("rop-01_a1.png" to "uno", "rop-01_a2.png" to "uno", "rop-02_a3.png" to "uno").map { (name, text) -> File(directory, name).apply { writeText(text) } }
+            return PhotoBackup.Prepared(listOf(CollectionCount("rop-01", 1)), directory, files)
+        }
+        try {
+            repeat(2) { PhotoBackup.restore(context, db.counts(), copy(it)) }
+            assertEquals(listOf("rop-01", "rop-02"), folder.listFiles()!!.map { it.name.substringBefore('_') }.sorted())
+        } finally { folder.deleteRecursively(); CoinReferences.invalidate(); db.close() }
+    }
 }
