@@ -4,269 +4,279 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.graphics.Rect
+import android.os.SystemClock
+import android.util.Size
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
-import androidx.lifecycle.Observer
-import androidx.camera.core.ZoomState
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
+import androidx.camera.core.ZoomState
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
-private data class LiveMatch(val candidates: List<CoinMatcher.Suggestion>, val image: Bitmap)
+/** Una moneda sumada en esta tanda; [taughtAt] indica que además se guardó su foto para aprender. */
+private class Counted(val coinId: String, val taughtAt: Long?)
 
+/** Lo que se vio en un fotograma: [found] es nulo si no había una moneda en la guía. */
+private class LiveFrame(val found: CoinScanner.Found?, val crop: Bitmap?)
+
+private val GOOD = Color(0xFF6FE3A1)
+private val MAYBE = Color(0xFFFFD66F)
+
+private fun upright(source: Bitmap, degrees: Int): Bitmap =
+    if (degrees == 0) source else Bitmap.createBitmap(source, 0, 0, source.width, source.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+
+/**
+ * Cámara del escáner. Con [captureMode] toma una foto completa de varias monedas; si no, reconoce
+ * una moneda a la vez dentro de la guía y la cuenta con un toque o automáticamente.
+ */
 @Composable
 internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: () -> Unit, onCapture: (Bitmap) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val options = remember { ScanOptions(context) }
+    var auto by remember { mutableStateOf(options.auto) }
+    var voiceOn by remember { mutableStateOf(options.voice) }
+    var silver by remember { mutableStateOf(options.silver) }
+    val silverNow = remember { AtomicBoolean(options.silver) }
+    val records by dao.observeCounts().collectAsState(initial = emptyList())
+    val owned = remember(records) { records.associate { it.coinId to it.quantity } }
+
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    var match by remember { mutableStateOf<LiveMatch?>(null) }
-    var chosenId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var liveCandidates by remember { mutableStateOf<List<CoinMatcher.Suggestion>>(emptyList()) }
-    var liveStable by remember { mutableStateOf(false) }
-    var circleVisible by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(captureMode) }
+    var shown by remember { mutableStateOf<LiveFrame?>(null) }
+    var shownAt by remember { mutableLongStateOf(0L) }
+    var misses by remember { mutableIntStateOf(0) }
+    val session = remember { mutableStateListOf<Counted>() }
+    val counter = remember { LiveCounter() }
+    val voice = remember { if (captureMode) null else CoinVoice(context) }
+    DisposableEffect(voice) { onDispose { voice?.close() } }
+
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var capturing by remember { mutableStateOf(false) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
     var maxZoom by remember { mutableFloatStateOf(1f) }
-    val paused = remember { AtomicBoolean(false) }
-    val captureRequested = remember { AtomicBoolean(false) }
-    val reviewRequested = remember { AtomicBoolean(false) }
-    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
-    var referenceCount by remember { mutableIntStateOf(0) }
-    var referencesLoaded by remember { mutableStateOf(false) }
-    val reloadReferences = remember { AtomicBoolean(true) }
+    val previewView = remember { PreviewView(context).apply { scaleType = if (captureMode) PreviewView.ScaleType.FIT_CENTER else PreviewView.ScaleType.FILL_CENTER } }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(executor) { onDispose { executor.shutdown() } }
+
+    fun name(id: String) = Catalog.coins.firstOrNull { it.id == id }?.name ?: id
+    fun add(id: String, teach: Bitmap? = null) {
+        counter.markCounted(id)
+        scope.launch {
+            try {
+                dao.add(id)
+                session.add(Counted(id, if (teach != null) System.currentTimeMillis() else null))
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                message = "Sumada: ${name(id)}. Pon la siguiente."
+                if (teach != null) withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, id, teach, android.graphics.Rect(0, 0, teach.width, teach.height)) } }
+            } catch (_: Exception) { message = "No se pudo sumar la moneda. Inténtalo otra vez."; counter.reset() }
+        }
+    }
+    val onFrame by rememberUpdatedState { frame: LiveFrame ->
+        val now = SystemClock.elapsedRealtime()
+        val found = frame.found
+        if (found == null) { if (++misses >= 4) shown = null }
+        else {
+            misses = 0
+            // Las opciones dudosas se mantienen quietas un momento para poder tocarlas.
+            val holding = found.verdict == CoinVerdict.DOUBTFUL && shown?.found?.verdict == CoinVerdict.DOUBTFUL && now - shownAt < 1500
+            if (!holding) { shown = frame; shownAt = now }
+        }
+        val id = counter.observe(found?.sureId, found != null)
+        if (id != null) {
+            if (voiceOn) voice?.say(name(id) + if ((owned[id] ?: 0) > 0) ", repetida" else ", nueva")
+            if (auto) add(id)
+        }
+    }
+
     if (granted) {
         DisposableEffect(owner, previewView) {
-            reloadReferences.set(true)
-            val executor = Executors.newSingleThreadExecutor()
+            val main = ContextCompat.getMainExecutor(context)
             val future = ProcessCameraProvider.getInstance(context)
             var provider: ProcessCameraProvider? = null
-            var preview: Preview? = null
+            var useCases: List<UseCase> = emptyList()
             var analysis: ImageAnalysis? = null
             var zoomObserver: Observer<ZoomState>? = null
             var camera: Camera? = null
             val disposed = AtomicBoolean(false)
             future.addListener({
                 if (!disposed.get()) try {
-                    provider = future.get()
-                    preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                    analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-                    var lastTime = 0L
-                    var templates: List<Pair<String, IntArray>> = emptyList()
-                    var failures = 0
-                    var sampleCount = 0
-                    var sampleNanos = 0L
-                    var sampleStart = android.os.SystemClock.elapsedRealtimeNanos()
-                    val evidence = LiveEvidence()
-                    analysis!!.setAnalyzer(executor) { frame ->
-                        try {
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            if (!disposed.get() && !paused.get() && now - lastTime >= 400) {
-                                lastTime = now
-                                val startedAt = android.os.SystemClock.elapsedRealtimeNanos()
-                                val raw = frame.toBitmap()
-                                val angle = frame.imageInfo.rotationDegrees
-                                var cropped: Bitmap? = null
-                                var upright: Bitmap? = null
+                    val cameraProvider = future.get(); provider = cameraProvider
+                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                    val worker: UseCase = if (captureMode) {
+                        val size = ResolutionStrategy(Size(2048, 1536), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                            .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build()).build().also { imageCapture = it }
+                    } else {
+                        var lastTime = 0L; var failures = 0; var samples = 0; var spent = 0L
+                        ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build().also { analyzer ->
+                            analysis = analyzer
+                            analyzer.setAnalyzer(executor) { frame ->
                                 try {
-                                    val vw = previewView.width
-                                    val vh = previewView.height
+                                    val started = SystemClock.elapsedRealtime()
+                                    if (disposed.get() || started - lastTime < 200) return@setAnalyzer
+                                    lastTime = started
+                                    val vw = previewView.width; val vh = previewView.height
                                     if (vw <= 0 || vh <= 0) return@setAnalyzer
-                                    val rotatedWidth = if (angle == 90 || angle == 270) raw.height else raw.width
-                                    val rotatedHeight = if (angle == 90 || angle == 270) raw.width else raw.height
-                                    val bounds = FrameGeometry.guide(rotatedWidth, rotatedHeight, vw, vh)
-                                    val src = FrameGeometry.toRaw(bounds, raw.width, raw.height, angle)
-                                    val cut = Bitmap.createBitmap(raw, src.left, src.top, src.right - src.left, src.bottom - src.top)
-                                    cropped = cut
-                                    val photo = if (angle == 0) cut else Bitmap.createBitmap(cut, 0, 0, cut.width, cut.height, Matrix().apply { postRotate(angle.toFloat()) }, true)
-                                    upright = photo
-                                    val rect = Rect(0, 0, photo.width, photo.height)
-                                    if (captureMode && captureRequested.getAndSet(false)) {
-                                        val crop = photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte")
-                                        paused.set(true)
-                                        ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) onCapture(crop) else crop.recycle() }
-                                    }
-                                    if (!captureMode && reloadReferences.getAndSet(false)) {
-                                        templates = runCatching { CoinMatcher.loadCatalog(context) }.getOrDefault(emptyList()) +
-                                            runCatching { CoinMatcher.loadLearned(context) }.getOrDefault(emptyList())
-                                        val count = templates.map { it.first }.toSet().size
-                                        ContextCompat.getMainExecutor(context).execute {
-                                            if (!disposed.get()) { referenceCount = count; referencesLoaded = true }
-                                        }
-                                    }
-                                    if (disposed.get()) return@setAnalyzer
-                                    val coinBounds = if (!captureMode) CoinCircle.detect(photo) else null
-                                    val candidates = if (coinBounds != null) CoinMatcher.rankLearned(photo, coinBounds, templates) else emptyList()
-                                    val stable = if (!captureMode) evidence.observe(candidates) else false
-                                    if (!captureMode) ContextCompat.getMainExecutor(context).execute {
-                                        if (!disposed.get() && !paused.get()) { liveCandidates = candidates; liveStable = stable; circleVisible = coinBounds != null }
-                                    }
-                                    val manual = !captureMode && reviewRequested.getAndSet(false)
-                                    if (manual && candidates.isNotEmpty() && paused.compareAndSet(false, true)) {
-                                        val b = coinBounds ?: rect
-                                        val selected = Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height())
-                                        // createBitmap may return photo itself for a full-frame crop.
-                                        val crop = if (selected === photo) photo.copy(Bitmap.Config.ARGB_8888, false) ?: error("No se pudo copiar el recorte") else selected
-                                        ContextCompat.getMainExecutor(context).execute {
-                                            if (!disposed.get()) { chosenId = null; match = LiveMatch(candidates, crop); message = null } else crop.recycle()
-                                        }
-                                    } else if (manual && candidates.isEmpty()) {
-                                        ContextCompat.getMainExecutor(context).execute { if (!disposed.get()) message = "No hay candidatos disponibles. Comprueba las referencias o registra la moneda manualmente." }
-                                    }
+                                    val model = CoinScanner.classifier(context)
+                                    val raw = frame.toBitmap(); val angle = frame.imageInfo.rotationDegrees; val sideways = angle == 90 || angle == 270
+                                    val guide = FrameGeometry.guide(if (sideways) raw.height else raw.width, if (sideways) raw.width else raw.height, vw, vh)
+                                    val src = FrameGeometry.toRaw(guide, raw.width, raw.height, angle)
+                                    val photo = upright(Bitmap.createBitmap(raw, src.left, src.top, src.right - src.left, src.bottom - src.top), angle)
+                                    val found = CoinScanner.scanOne(model, photo, silverNow.get())
+                                    val crop = if (found?.verdict == CoinVerdict.DOUBTFUL) {
+                                        val b = android.graphics.Rect(found.bounds)
+                                        if (b.intersect(0, 0, photo.width, photo.height)) Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height()) else null
+                                    } else null
+                                    main.execute { if (!disposed.get()) { ready = true; onFrame(LiveFrame(found, crop)) } }
                                     failures = 0
                                     if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-                                        val finishedAt = android.os.SystemClock.elapsedRealtimeNanos()
-                                        sampleCount++
-                                        sampleNanos += finishedAt - startedAt
-                                        if (sampleCount >= 30) {
-                                            val fps = sampleCount * 1_000_000_000.0 / (finishedAt - sampleStart).coerceAtLeast(1)
-                                            val memory = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024)
-                                            android.util.Log.d("CoinScanMetrics", "frames=$sampleCount avg_ms=${sampleNanos / sampleCount / 1_000_000} fps=%.2f java_heap_mb=$memory".format(java.util.Locale.US, fps))
-                                            sampleCount = 0; sampleNanos = 0; sampleStart = finishedAt
-                                        }
+                                        spent += SystemClock.elapsedRealtime() - started
+                                        if (++samples == 30) { android.util.Log.d("CoinScanMetrics", "frames=30 avg_ms=${spent / 30}"); samples = 0; spent = 0 }
                                     }
-                                } finally {
-                                    if (upright != null && upright !== cropped && upright !== raw) upright.recycle()
-                                    if (cropped != null && cropped !== raw) cropped.recycle()
-                                    raw.recycle()
-                                }
-                            }
-                        } catch (_: Exception) {
-                            failures++
-                            if (failures == 3) ContextCompat.getMainExecutor(context).execute {
-                                if (!disposed.get()) error = "No se pudieron analizar los fotogramas. Vuelve a abrir la cámara o prueba con una foto."
+                                } catch (_: Exception) {
+                                    if (++failures == 3) main.execute { if (!disposed.get()) error = "No se pudieron analizar los fotogramas. Vuelve a abrir la cámara o usa una foto." }
+                                } finally { frame.close() }
                             }
                         }
-                        finally { frame.close() }
                     }
-                    camera = provider!!.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview!!, analysis!!)
-                    boundCamera = camera
-                    zoomObserver = Observer { state ->
-                        zoomRatio = state.zoomRatio; minZoom = state.minZoomRatio; maxZoom = state.maxZoomRatio
-                    }
-                    camera!!.cameraInfo.zoomState.observe(owner, zoomObserver!!)
-                } catch (_: Exception) { error = "No se pudo iniciar la cámara. Prueba el registro por fotografía." }
-            }, ContextCompat.getMainExecutor(context))
+                    useCases = listOf(preview, worker)
+                    val bound = cameraProvider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, worker)
+                    camera = bound; boundCamera = bound
+                    val observer = Observer<ZoomState> { state -> zoomRatio = state.zoomRatio; minZoom = state.minZoomRatio; maxZoom = state.maxZoomRatio }
+                    zoomObserver = observer
+                    bound.cameraInfo.zoomState.observe(owner, observer)
+                } catch (_: Exception) { error = "No se pudo iniciar la cámara. Prueba con una imagen de la galería." }
+            }, main)
             onDispose {
                 disposed.set(true)
                 analysis?.clearAnalyzer()
                 zoomObserver?.let { camera?.cameraInfo?.zoomState?.removeObserver(it) }
-                boundCamera = null
-                provider?.let { p -> preview?.let { p.unbind(it) }; analysis?.let { p.unbind(it) } }
-                executor.shutdown()
+                boundCamera = null; imageCapture = null
+                useCases.forEach { provider?.unbind(it) }
             }
         }
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("‹ Volver") }
-            Text(if (captureMode) "Fotografiar moneda" else "Cámara en vivo", style = MaterialTheme.typography.titleLarge)
+            Text(if (captureMode) "Foto de varias monedas" else "Conteo rápido", style = MaterialTheme.typography.titleLarge)
         }
-        Text(if (captureMode) "Encaja una moneda en el círculo y toca Enfocar si lo necesitas." else "Centra y enfoca la moneda. Revisa las opciones antes de agregarla.", style = MaterialTheme.typography.bodySmall)
-        if (!captureMode && granted && match == null && referenceCount > 0) {
-            Text(if (!circleVisible) "Busca un borde circular dentro de la guía" else if (liveStable) "Sugerencias visuales" else "Sugerencias visuales inestables", style = MaterialTheme.typography.titleSmall)
-            liveCandidates.take(3).forEach { candidate ->
-                val name = Catalog.coins.firstOrNull { it.id == candidate.coinId }?.name
-                if (name != null) Text("$name · sugerencia sin calibrar", style = MaterialTheme.typography.labelSmall)
-            }
-            Text("Compara las imágenes: el reconocimiento aún no está calibrado.", style = MaterialTheme.typography.labelSmall)
-        }
-        if (!captureMode && granted && !referencesLoaded) Text("Cargando imágenes de referencia…", style = MaterialTheme.typography.bodySmall)
-        if (!captureMode && granted && referencesLoaded && referenceCount == 0) Text("No se pudieron cargar imágenes de referencia. Prueba cerrar y abrir la cámara.", color = MaterialTheme.colorScheme.error)
+        if (captureMode) Text("Sepáralas un poco, con el dibujo hacia arriba y sobre una tela oscura.", style = MaterialTheme.typography.bodySmall)
         if (!granted) Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (granted) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                val current = match
-                if (current == null) {
-                    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val side = minOf(size.width, size.height) * .70f
-                        drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = .95f), radius = side / 2f, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
-                    }
-                } else Image(current.image.asImageBitmap(), contentDescription = "Imagen capturada para revisión", modifier = Modifier.fillMaxSize())
+        val found = shown?.found
+        if (granted) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            if (!captureMode) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val color = when (found?.verdict) { CoinVerdict.SURE -> GOOD; CoinVerdict.DOUBTFUL, CoinVerdict.SHIELD -> MAYBE; else -> Color.White.copy(alpha = .9f) }
+                drawCircle(color, radius = minOf(size.width, size.height) * .35f, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(width = (if (found?.verdict == CoinVerdict.SURE) 6 else 3).dp.toPx()))
             }
         }
-        if (granted && match == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                fun setZoom(requested: Float) {
-                    val camera = boundCamera ?: return
-                    val zoom = requested.coerceIn(minZoom, maxZoom)
-                    val future = camera.cameraControl.setZoomRatio(zoom)
-                    future.addListener({ try { future.get() } catch (_: Exception) { message = "No se pudo cambiar el zoom." } }, ContextCompat.getMainExecutor(context))
+        if (granted) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            fun setZoom(requested: Float) { boundCamera?.cameraControl?.setZoomRatio(requested.coerceIn(minZoom, maxZoom)) }
+            if (!captureMode) {
+                FilterChip(selected = auto, onClick = { auto = !auto; options.auto = auto; counter.reset() }, label = { Text("Sumar sola") })
+                FilterChip(selected = voiceOn, onClick = { voiceOn = !voiceOn; options.voice = voiceOn }, label = { Text("Voz") })
+                FilterChip(selected = silver, onClick = { silver = !silver; options.silver = silver; silverNow.set(silver); counter.reset() }, label = { Text("Incluir plata") })
+            }
+            FilterChip(selected = zoomRatio >= 1.5f, onClick = { setZoom(if (zoomRatio >= 1.5f) 1f else 2f) }, enabled = boundCamera != null && maxZoom >= 2f, label = { Text("Zoom 2×") })
+            AssistChip(onClick = {
+                runCatching {
+                    val point = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
+                    boundCamera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS).build())
                 }
-                FilterChip(selected = zoomRatio < 1.5f, onClick = { setZoom(1f) }, enabled = boundCamera != null && minZoom <= 1f && maxZoom >= 1f, label = { Text("1×") })
-                FilterChip(selected = zoomRatio >= 1.5f, onClick = { setZoom(2f) }, enabled = boundCamera != null && maxZoom >= 2f, label = { Text("2×") })
-                OutlinedButton(onClick = {
-                    try {
-                        val point = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
-                        val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(5, java.util.concurrent.TimeUnit.SECONDS).build()
-                        boundCamera?.cameraControl?.startFocusAndMetering(action)
-                        message = "Ajustando el enfoque…"
-                    } catch (_: Exception) { message = "No se pudo solicitar el enfoque." }
-                }, enabled = boundCamera != null) { Text("Enfocar") }
-            }
-            if (boundCamera != null && maxZoom < 2f) Text("El zoom 2× no está disponible en esta cámara.", style = MaterialTheme.typography.labelSmall)
+            }, enabled = boundCamera != null, label = { Text("Enfocar") })
         }
-        if (captureMode && granted && error == null) Button(onClick = { captureRequested.set(true) }, modifier = Modifier.fillMaxWidth()) { Text("Tomar foto dentro del círculo") }
-        if (!captureMode && granted && match == null && referenceCount > 0) {
-            Text("Mantén la moneda centrada; revisa solo si las opciones coinciden.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { reviewRequested.set(true); message = "Comparando la imagen actual…" }, enabled = liveCandidates.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Revisar coincidencia") }
-        }
-        val current = match
-        if (current != null) {
-            Text("Elige una opción solo si coincide", style = MaterialTheme.typography.titleMedium)
-            current.candidates.forEach { suggestion ->
-                val candidate = Catalog.coins.firstOrNull { it.id == suggestion.coinId }
-                if (candidate != null) {
-                    FilterChip(selected = chosenId == candidate.id, onClick = { chosenId = candidate.id }, label = { Text(candidate.name) })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { match = null; chosenId = null; current.image.recycle(); paused.set(false); message = null }, enabled = !saving) { Text("Reintentar") }
-                Button(onClick = {
-                    val coinId = chosenId ?: return@Button
-                    saving = true
-                    scope.launch {
-                        try {
-                            dao.add(coinId)
-                            val learned = withContext(Dispatchers.IO) { runCatching { CoinReferences.save(context, coinId, current.image, Rect(0, 0, current.image.width, current.image.height)) }.getOrDefault(false) }
-                            if (learned) reloadReferences.set(true)
-                            match = null; chosenId = null; current.image.recycle(); paused.set(false)
-                            message = if (learned) "Moneda agregada y nueva referencia guardada." else "Moneda agregada; no se pudo guardar otra referencia."
-                        } catch (_: Exception) { message = "No se pudo agregar la moneda." }
-                        finally { saving = false }
+        if (captureMode && granted) {
+            Button(onClick = {
+                val capture = imageCapture ?: return@Button
+                capturing = true; error = null
+                val main = ContextCompat.getMainExecutor(context)
+                capture.takePicture(executor, object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        val photo = try { upright(image.toBitmap(), image.imageInfo.rotationDegrees) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } finally { image.close() }
+                        main.execute { capturing = false; if (photo != null) onCapture(photo) else error = "No se pudo procesar la foto. Inténtalo otra vez." }
                     }
-                }, enabled = !saving && chosenId != null) { Text(if (saving) "Guardando…" else "Aceptar y agregar") }
+                    override fun onError(exception: ImageCaptureException) { main.execute { capturing = false; error = "No se pudo tomar la foto. Inténtalo otra vez." } }
+                })
+            }, enabled = imageCapture != null && !capturing, modifier = Modifier.fillMaxWidth()) { Text(if (capturing) "Tomando foto…" else "Tomar foto") }
+        }
+        // Alto fijo: la cámara no cambia de tamaño mientras aparecen y desaparecen resultados.
+        if (!captureMode && granted) Column(Modifier.fillMaxWidth().height(148.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when {
+                !ready -> Text("Preparando el reconocedor…")
+                found == null -> Text(message ?: "Pon una moneda dentro del círculo, con el dibujo hacia arriba.")
+                found.verdict == CoinVerdict.SURE -> {
+                    val id = found.sureId!!; val quantity = owned[id] ?: 0
+                    Text(name(id), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(if (quantity == 0) "Te falta en la colección" else "Tienes $quantity", style = MaterialTheme.typography.bodyMedium)
+                    if (auto) Text(message ?: "Mantenla quieta…", style = MaterialTheme.typography.bodySmall)
+                    else Button(onClick = { add(id) }, modifier = Modifier.fillMaxWidth()) { Text("Sumar 1") }
+                }
+                found.verdict == CoinVerdict.SHIELD -> Text("Esta es la cara del escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
+                found.verdict == CoinVerdict.DOUBTFUL -> {
+                    Text("No estoy seguro. Toca la que sea y la aprendo:", style = MaterialTheme.typography.titleSmall)
+                    val crop = shown?.crop
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        found.options.forEach { coin -> OutlinedButton(onClick = { shown = null; add(coin.id, crop) }) { Text(coin.name) } }
+                    }
+                }
+                else -> Text("No la reconozco. Prueba con más luz de costado, o puede que no esté en el catálogo.")
             }
         }
-        message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (!captureMode && session.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Esta tanda: ${session.size} · última: ${name(session.last().coinId)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = {
+                val last = session.removeAt(session.lastIndex)
+                scope.launch { try {
+                    dao.remove(last.coinId); message = "Se quitó ${name(last.coinId)}."
+                    // Si se eligió mal, tampoco debe quedar como ejemplo de ese diseño.
+                    if (last.taughtAt != null) withContext(Dispatchers.IO) { CoinReferences.files(context).filter { CoinReferences.coinId(it) == last.coinId && it.lastModified() >= last.taughtAt - 1000 }.forEach { CoinReferences.delete(context, it) } }
+                } catch (_: Exception) { session.add(last); message = "No se pudo deshacer." } }
+            }) { Text("Deshacer") }
+        }
     }
 }

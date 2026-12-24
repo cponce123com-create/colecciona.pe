@@ -21,7 +21,7 @@ Un álbum digital para descubrir, organizar y conservar la memoria numismática 
 
 Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Permite consultar el catálogo, registrar ejemplares y seguir el avance de cada serie, incluso sin conexión. El proyecto está pensado para crecer hacia otras colecciones peruanas.
 
-> **Estado actual:** aplicación en desarrollo. El catálogo no cubre todas las emisiones del Perú y el escáner todavía es experimental. Las funciones y fuentes se presentan según lo que está implementado en esta rama.
+> **Estado actual:** aplicación en desarrollo. El catálogo no cubre todas las emisiones del Perú y el escáner está en prueba. Las funciones y fuentes se presentan según lo que está implementado en esta rama.
 
 <a id="funcionalidades"></a>
 ## ✦ Lo que puedes hacer
@@ -31,7 +31,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Álbum** | Explorar monedas agrupadas por serie, buscar y filtrar | Disponible |
 | **Colección** | Registrar cantidades, consultar faltantes y repetidas | Disponible en el dispositivo |
 | **Fichas** | Ver imágenes disponibles, historia, datos técnicos y enlaces a fuentes | Disponible; algunos datos están por verificar |
-| **Escáner** | Usar cámara o galería y revisar sugerencias antes de confirmar | Experimental |
+| **Escáner** | Contar monedas una por una o varias en una foto | En prueba |
 | **Exportación** | Guardar las cantidades en CSV | Disponible |
 | **Respaldo** | Crear y restaurar copias de colección; ZIP opcional con fotos personales | Disponible con confirmación |
 | **Sincronización** | Mantener una colección compartida entre dispositivos | Pendiente |
@@ -58,25 +58,26 @@ Las especificaciones técnicas se guardan por moneda en [`coin_specs.json`](app/
 Consulta el detalle de las series en [`docs/CATALOGO_SERIES.md`](docs/CATALOGO_SERIES.md) y la procedencia de los datos e imágenes en [`docs/FUENTES_CATALOGO.md`](docs/FUENTES_CATALOGO.md).
 
 <a id="escaner"></a>
-## ◎ Escáner experimental
+## ◎ Escáner
 
-El escáner busca facilitar el registro, pero **cada incorporación requiere confirmación del usuario**. Las sugerencias pueden ser incorrectas y no verifican la autenticidad de una pieza.
+Reconoce el diseño por los contornos del relieve, en el teléfono y sin internet.
 
 ```mermaid
 flowchart LR
-    A["Cámara o galería"] --> B["Preparación local"]
-    B --> C["Detección experimental"]
-    C --> D["Posibles coincidencias"]
-    D --> E["Revisión y confirmación"]
-    E --> F["Colección local"]
+    A["Cámara o foto"] --> B["Buscar monedas"]
+    B --> C["Leer el relieve"]
+    C --> D{"¿Segura?"}
+    D -->|Sí| E["Sumar"]
+    D -->|Dudosa| F["Elegir entre 3 y aprender"]
+    F --> E
 ```
 
-- **Cámara en vivo:** analiza la zona de la guía, busca un borde circular y compara la imagen con referencias disponibles. Ofrece zoom y enfoque cuando la cámara los admite.
-- **Galería:** ML Kit detecta objetos en la fotografía; las cajas son sugerencias y no garantizan que los objetos sean monedas. La aplicación limita y filtra las cajas antes de mostrarlas.
-- **Fotos personales:** una foto confirmada puede guardarse como referencia local para comparaciones posteriores.
-- **Privacidad:** el análisis se realiza en el dispositivo. El proyecto no declara permiso `INTERNET` para enviar imágenes a un servidor.
+- **Conteo rápido:** pones una moneda, la app dice cuál es y la suma con un toque, o sola si activas «Sumar sola».
+- **Foto de varias:** reconoce todas las monedas separadas de una foto y te deja revisar la lista antes de confirmar.
+- **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
+- **Privacidad:** el proyecto no declara permiso `INTERNET`.
 
-El comparador actual es una **heurística experimental**, no un modelo entrenado con precisión validada. Quedan pendientes pruebas con monedas reales, distintos teléfonos, fondos, luces y piezas superpuestas. Consulta [`docs/AUDITORIA_ESCANER.md`](docs/AUDITORIA_ESCANER.md).
+El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda usar una tela oscura y luz de costado. Las mediciones actuales son sobre fotos simuladas y dos reales: consulta [`docs/AUDITORIA_ESCANER.md`](docs/AUDITORIA_ESCANER.md) y [`experiments/reconocedor`](experiments/reconocedor/README.md). No verifica autenticidad.
 
 ## ▣ Tu colección y tus respaldos
 
@@ -106,7 +107,7 @@ flowchart TD
     CAT --> ASSETS["Datos e imágenes incluidas"]
     INV --> ROOM["Room · base local"]
     SCAN --> REF["Referencias locales"]
-    SCAN --> ML["CameraX · ML Kit · comparador"]
+    SCAN --> ML["CameraX · reconocedor de relieve"]
     BACK --> ROOM
     BACK --> REF
 ```
@@ -116,7 +117,7 @@ flowchart TD
 | Lenguaje e interfaz | Kotlin, Jetpack Compose y Material 3 |
 | Persistencia | Room, esquema actual v3 y migraciones aditivas |
 | Cámara | CameraX: vista previa, análisis, zoom y enfoque |
-| Detección y comparación | ML Kit para objetos en galería y comparador visual experimental en vivo |
+| Detección y reconocimiento | `CoinVision.kt`, sin bibliotecas externas; modelo entrenado en `experiments/reconocedor` |
 | Trabajo programado | WorkManager para copias periódicas |
 | Archivos | Selector de documentos de Android; CSV, JSON y ZIP |
 | Procesamiento de anotaciones | KSP |
@@ -169,7 +170,7 @@ python -m pip install -r experiments/requirements.txt
 python experiments/evaluate_matcher.py
 ```
 
-La evaluación Python utiliza fotos aportadas localmente en `eval/<id_moneda>/` y objetos negativos en `eval/non_coin/`. Es una línea base independiente: **no reproduce ni mide el motor Android**. No hay un porcentaje de precisión del escáner respaldado por un conjunto de prueba real.
+La evaluación Python utiliza fotos aportadas localmente en `eval/<id_moneda>/` y objetos negativos en `eval/non_coin/`. Es una línea base independiente: **no reproduce ni mide el motor actual**. No hay un porcentaje de precisión del escáner respaldado por un conjunto de prueba real.
 
 Para medir el analizador en una compilación debug, consulta las instrucciones de `CoinScanMetrics` y Android Studio Profiler en la [auditoría del escáner](docs/AUDITORIA_ESCANER.md). Las mediciones en dispositivos reales siguen pendientes.
 

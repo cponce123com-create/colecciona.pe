@@ -1,26 +1,29 @@
-# Auditoría del escáner
+# Escáner: diseño, medición y límites
 
-## Estado y alcance
+## Qué fallaba
 
-El análisis en vivo usa CameraX 1.4.2, un ejecutor de un hilo, `STRATEGY_KEEP_ONLY_LATEST` y un intervalo mínimo de 400 ms. Convierte el frame a bitmap, recorta la guía, aplica rotación y busca un borde circular; compara imágenes con correlación de plantillas en 16×16. No hay TFLite ni modelo de identidad entrenado, cuantización, NNAPI ni GPU. El detector circular solo busca una moneda en la guía: no cumple detección de cinco monedas solapadas en cámara.
+El comparador anterior reducía la moneda a 16×16 píxeles y comparaba brillos. Las referencias son monedas nuevas con fondo de espejo negro y las del usuario están gastadas, con fondo claro: en las dos fotos reales disponibles, la moneda correcta quedaba en los puestos 66 y 73 de 75. Además, la foto usaba un detector genérico de objetos limitado a cinco.
 
-La galería usa ML Kit Object Detection 17.0.2 en modo imagen única y múltiples objetos. Es un detector genérico: las cajas no prueban que el objeto sea una moneda. La imagen se decodifica en IO hasta 2048 px y se corrige la orientación EXIF; el resultado se dibuja con escala Fit. La cámara cierra cada ImageProxy en `finally` y desasocia preview y análisis al salir. No se envían imágenes a servidores.
+## Cómo funciona ahora
 
-## Prioridades
+1. `CircleFinder` busca bordes circulares. En una foto admite hasta 60 y aprovecha que las monedas de un mismo valor miden igual.
+2. `ReliefDescriptor` describe la dirección de los contornos y prueba 60 giros con ajuste fino.
+3. `CoinClassifier` compara con el modelo de `coin_model.bin` y responde *segura*, *dudosa*, *cara del escudo* o *no reconocida*.
+4. Lo que el usuario confirma a mano se guarda como ejemplo y acerca ese diseño a sus monedas reales (hasta cinco fotos por diseño).
 
-1. Alto impacto / bajo esfuerzo: límites, recorte y supresión de cajas duplicadas; control de callbacks tras abandonar la vista y pruebas de coordenadas.
-2. Alto impacto / esfuerzo medio: comprobar en dispositivos reales rotación, permisos, memoria, precisión del círculo, fotos grandes, fondos complejos y latencia. Revisar el uso de `ImageProxy.toBitmap()` porque convierte el fotograma completo antes de recortar y puede provocar picos.
-3. Alto impacto / esfuerzo alto: dataset con monedas reales y negativos, separado por ejemplar; detector multimoneda y modelo de embeddings o clasificador cuantizado evaluado sin conexión. Medir falsos positivos, superposición, top-1 y top-3 antes de ajustar umbrales o anunciar precisión. NMS de esta versión es geométrico, sin confianza: ML Kit no proporciona una confianza fiable de moneda.
-4. Esfuerzo medio: tracking temporal de cajas, transformaciones basadas en `PreviewView` y su ViewPort compartido, zoom y enfoque en distintos dispositivos; revisión de memoria del ViewModel y de `ImageBitmap`.
+Todo ocurre en el teléfono y sin internet. Los resultados y el entrenamiento están en [`experiments/reconocedor`](../experiments/reconocedor/README.md).
 
-## Medición reproducible
+## Uso
 
-En una versión debug, observar `adb logcat -s CoinScanMetrics:D`: cada 30 análisis muestra tiempo medio del pipeline, fps de análisis y heap Java aproximado; no registra imágenes, ubicaciones, nombres ni IDs. Incluye preprocesamiento y comparación, no solo inferencia. Medir en un teléfono de gama media: luz buena y baja, moneda frontal/inclinada, fondo ruidoso, cinco monedas separadas y solapadas; registrar modelo, Android, resolución, tiempo promedio y p95 (profiler), fps, memoria nativa y Java, temperatura y duración. Usar Android Studio CPU/Memory Profiler para p95, memoria nativa, GC y pausas de UI. Ejecutar 5 minutos y repetir con modo avión, rotaciones, permisos denegados y entrada/salida de cámara.
+- **Conteo rápido:** una moneda a la vez, con voz. «Sumar sola» viene apagado; al activarlo, cuenta cada moneda segura una vez y espera a que se retire. Siempre se puede deshacer.
+- **Foto de varias:** reconoce todas y pide confirmar la lista.
+- Las monedas de plata se excluyen por defecto para no confundirlas con las de 1 sol.
 
-No se dispone de un dispositivo conectado ni de mediciones comparables antes/después. Por tanto no se atribuyen mejoras cuantitativas, ni se garantiza precisión, ausencia de ANR o compatibilidad con todos los equipos. La prueba automatizada se ejecuta con `./gradlew testDebugUnitTest`.
+## Pendiente de medir en teléfonos reales
 
-## Optimización posterior
+- Aciertos por diseño, sobre todo en monedas muy gastadas, sucias o con reflejos.
+- Latencia: en una compilación debug, `adb logcat -s CoinScanMetrics:D` muestra el promedio cada 30 fotogramas.
+- Monedas ajenas al catálogo (la de 1 sol común, 50 céntimos, extranjeras).
+- Fondos del mismo tono que la moneda: es donde más falla la detección en la simulación.
 
-Se precalculan los desplazamientos radiales por radio en lugar de recalcularlos en cada centro, manteniendo la búsqueda y los umbrales. Además, si Android devuelve el mismo bitmap para un recorte completo, se hace una copia antes de que el analizador libere el original. Falta medir tiempo y memoria en dispositivos reales; no se afirma una mejora cuantitativa.
-
-Las coordenadas de las 324 transformaciones de correlación ahora se calculan una vez y se reutilizan. Una prueba compara el resultado con la implementación original usando imágenes sintéticas, incluyendo superficies uniformes. El cambio no convierte el comparador en un modelo entrenado ni garantiza mayor precisión; la latencia debe medirse en el teléfono.
+Las monedas pegadas o encimadas no están soportadas. El escáner no verifica autenticidad.
