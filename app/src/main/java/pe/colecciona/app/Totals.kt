@@ -44,6 +44,6 @@ internal object Bouquet {
         n <= 4 -> ring(n, if (n == 2) .25f else .27f, if (n == 4) .38f else .43f)
         n <= 7 -> listOf(Spot(.5f, .5f, .34f)) + ring(n - 1, .345f, .29f)
         n <= 11 -> listOf(Spot(.5f, .5f, .40f)) + ring(n - 1, .375f, if (n <= 9) .25f else .225f)
-        else -> { val inner = ((n - 1) * .36f).toInt().coerceIn(6, 9); listOf(Spot(.5f, .5f, .22f)) + ring(inner, .225f, .185f) + ring(n - 1 - inner, .412f, minOf(.17f, 2.45f / (n - 1 - inner)), .1f) }
+        else -> { val inner = ((n - 1) * .36f).toInt().coerceIn(6, 9); listOf(Spot(.5f, .5f, .22f)) + ring(inner, .225f, minOf(.185f, .436f * Math.sin(Math.PI / inner).toFloat())) + ring(n - 1 - inner, .412f, minOf(.17f, 2.45f / (n - 1 - inner)), .1f) }
     }
 }

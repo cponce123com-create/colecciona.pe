@@ -41,13 +41,7 @@ internal sealed interface AlbumPage {
     /** Afiche para presumir una serie terminada. */
     data class Poster(val series: Catalog.Series, val coins: List<Coin>, val name: String) : AlbumPage
     /** Cada elemento de [bands] ocupa el ancho de la hoja. */
-    data class Sheet(val bands: List<List<PageGroup>>, val number: Int, val total: Int) : AlbumPage {
-        /** Con pocas monedas se dibujan más grandes para aprovechar la hoja. */
-        val columns: Int get() {
-            val only = bands.singleOrNull()?.singleOrNull() ?: return AlbumPages.COLUMNS; val n = only.coins.size
-            return if (only.invite.isEmpty()) { if (n <= 9) 3 else AlbumPages.COLUMNS } else when { n == 1 -> 1; n <= 4 -> 2; n <= 6 -> 3; else -> AlbumPages.COLUMNS }
-        }
-    }
+    data class Sheet(val bands: List<List<PageGroup>>, val number: Int, val total: Int) : AlbumPage
 }
 
 /** Reparte la colección en hojas verticales de 4:5, el formato que mejor se ve en el muro de Facebook. */
@@ -114,6 +108,22 @@ internal object AlbumPages {
         val sheets = ArrayList<MutableList<List<PageGroup>>>()
         for (band in bands) (sheets.firstOrNull { sheet -> sheet.sumOf { height(it).toDouble() } + height(band) <= ROOM } ?: mutableListOf<List<PageGroup>>().also { sheets += it }) += band
         return sheets
+    }
+
+    /** Cómo se dibuja una franja: [grow] agranda las monedas y [height] incluye el título. */
+    class Lay(val columns: Int, val grow: Float, val height: Float) { fun rows(coins: Int) = (coins + columns - 1) / columns }
+    /** Reparte el alto de la hoja: donde hay pocas monedas y sobra sitio, se dibujan más grandes. */
+    fun layout(bands: List<List<PageGroup>>): List<Lay> {
+        var free = ROOM - bands.sumOf { height(it).toDouble() }.toFloat()
+        val lays = bands.map { band ->
+            val n = band.maxOf { it.coins.size }; val title = title(band); val own = height(band) - title; val invited = band.any { it.invite.isNotEmpty() }
+            val options = when { band.size > 1 || n > 9 -> emptyList(); invited && n == 1 -> listOf(1); n <= 2 -> listOf(2, 3); n <= 4 && bands.size == 1 -> listOf(2, 3); else -> listOf(3) }
+            val best = options.mapNotNull { columns ->
+                val rows = (n + columns - 1) / columns; val grow = minOf(COLUMNS / columns.toFloat(), (own + free) / (rows * ROW)); if (grow > 1.05f) Lay(columns, grow, title + rows * ROW * grow) else null
+            }.maxByOrNull { it.grow } ?: Lay(COLUMNS, 1f, title + own)
+            free -= best.height - title - own; best
+        }
+        return lays.map { Lay(it.columns, it.grow, it.height + free.coerceAtLeast(0f) / lays.size) }
     }
 
     /** La misma información en texto, para pegarla en la publicación. */
@@ -276,21 +286,17 @@ internal class AlbumPainter(private val context: Context) {
     }
 
     private fun sheet(canvas: Canvas, page: AlbumPage.Sheet) {
-        val columns = page.columns
-        fun lines(band: List<PageGroup>) = band.maxOf { (it.coins.size + columns - 1) / columns }
-        val rows = page.bands.sumOf { lines(it) }; val titles = page.bands.sumOf { AlbumPages.title(it).toDouble() }.toFloat()
-        val grow = min(AlbumPages.COLUMNS / columns.toFloat(), (AlbumPages.ROOM - titles) / (rows * AlbumPages.ROW)); val high = AlbumPages.ROW * grow
-        // El espacio que sobra se reparte entre las filas para que la hoja no quede vacía abajo.
-        val air = ((AlbumPages.ROOM - titles) / rows - high).coerceIn(0f, 64f); val cell = (W - 2 * MARGIN) / columns
-        var y = TOP
+        val lays = AlbumPages.layout(page.bands); var y = TOP
         page.bands.forEachIndexed { index, band ->
-            val head = AlbumPages.title(band); val tall = head + lines(band) * (high + air); val bottom = if (index == page.bands.lastIndex) FOOT else y + tall
-            val spare = (bottom - y - tall).coerceAtLeast(0f) / 2
+            val lay = lays[index]; val columns = lay.columns; val grow = lay.grow; val high = AlbumPages.ROW * grow; val cell = (W - 2 * MARGIN) / columns
+            val head = AlbumPages.title(band); val rows = lay.rows(band.maxOf { it.coins.size }); val bottom = if (index == page.bands.lastIndex) FOOT else y + lay.height
+            // El espacio que sobra se reparte entre las filas y lo demás centra las monedas en su franja.
+            val left0 = bottom - y - head - rows * high; val air = (left0 / rows).coerceIn(0f, 64f); val spare = ((left0 - air * (rows - 1)) / 2).coerceAtLeast(0f)
             for (group in band) {
                 val dress = Dress.of(group.dress); val span = if (columns == AlbumPages.COLUMNS) group.span else columns
                 val left = MARGIN + group.column * cell; val end = group.column + span; val right = left + span * cell - (if (end < columns) 24 else 0)
                 val panel = RectF(if (group.column == 0) 0f else left - 12, y, if (end >= columns) W else left + span * cell - 12, bottom)
-                woven(canvas, dress.base, panel); if (group.invite.isNotEmpty()) rays(canvas, W / 2, y + 90, dress.rim)
+                woven(canvas, dress.base, panel); if (group.invite.isNotEmpty()) rays(canvas, W / 2, y + 760, dress.rim)
                 if (group.invite.isNotEmpty()) {
                     val count = letters(title, 150f, dress.accent, Paint.Align.RIGHT); val wide = count.measureText(group.note)
                     canvas.drawText(group.title, MARGIN, y + 170, fit(group.title, letters(title, 122f, dress.text), W - 2 * MARGIN - wide - 40)); canvas.drawText(group.note, W - MARGIN, y + 176, count)
@@ -306,13 +312,13 @@ internal class AlbumPainter(private val context: Context) {
                     bar(canvas, group.coins.map { it.owned || group.dress == AlbumPages.WANTED }, left, right, y + 98, 12f, dress)
                 }
                 group.coins.forEachIndexed { i, one ->
-                    // En las hojas de canje, la última fila va centrada.
-                    val inRow = if (group.invite.isNotEmpty()) min(columns, group.coins.size - i / columns * columns) else columns
+                    // La última fila va centrada cuando la franja es de un solo grupo.
+                    val inRow = if (band.size == 1) min(columns, group.coins.size - i / columns * columns) else columns
                     coin(canvas, one, left + (i % columns + .5f + (columns - inRow) / 2f) * cell, y + head + spare + (i / columns) * (high + air) + 80 * grow, cell, grow, dress)
                 }
             }
             strip(canvas, if (index == 0) 0f else y - 11, if (index == 0) TOP else 22f, Dress.of(band.first().dress))
-            y += tall
+            y = bottom
         }
         foot(canvas, "${page.number} de ${page.total}", Dress.of(page.bands.last().first().dress))
     }
@@ -335,6 +341,7 @@ internal class AlbumPainter(private val context: Context) {
         }
         val letter = min(1 + (grow - 1) * .7f, 1.8f); val wide = cell - 14
         fun words(text: String, paint: TextPaint, lines: Int, top: Float): Float {
+            if (lines == 1) fit(text, paint, wide - 2)
             val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, wide.toInt()).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
             canvas.save(); canvas.translate(x - wide / 2, top); layout.draw(canvas); canvas.restore(); return top + layout.height
         }

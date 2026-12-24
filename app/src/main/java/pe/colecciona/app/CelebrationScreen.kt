@@ -67,7 +67,7 @@ internal fun CelebrationScreen(series: Catalog.Series, counts: Map<String, Int>,
             rotate(time.value * 40f, middle) { for (i in 0 until 24) drawArc(Color(dress.rim).copy(alpha = .38f * open), i * 15f, 7.5f, true, Offset(middle.x - far, middle.y - far), Size(far * 2, far * 2)) }
             // Papel picado con los colores de la franja; termina de caer con la animación.
             if (time.value < 1f) for (i in 0 until 70) {
-                val seed = (i * 7919 % 997) / 997f; val fall = time.value * (1.5f + seed) - seed * .5f; if (fall < 0f || fall > 1.1f) continue
+                val seed = (i * 7919 % 997) / 997f; val fall = time.value * (1.5f + (i % 5) * .22f) - seed * .75f; if (fall < 0f || fall > 1.1f) continue
                 val x = ((i * 0.6180339f) % 1f) * size.width + sin(fall * 9 + i) * 22.dp.toPx(); val side = (6 + 7 * seed).dp.toPx()
                 rotate(fall * 700 * (if (i % 2 == 0) 1 else -1), Offset(x, fall * size.height)) { drawRect(confetti[i % confetti.size], Offset(x - side / 2, fall * size.height - side / 4), Size(side, side / 2)) }
             }

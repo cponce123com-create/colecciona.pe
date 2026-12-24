@@ -41,4 +41,13 @@ class AlbumPagesTest {
         val complete = AlbumPages.plan(Catalog.coins.associate { it.id to 1 }, true, AlbumParts(catalog = false), "")
         assertEquals(1, complete.size)
     }
+    @Test fun everySheetFillsItsHeightWithoutOverflowing() {
+        for (n in 0..57) {
+            val some = Catalog.shown(false).take(n).associate { it.id to 2 }
+            for (sheet in sheets(AlbumPages.plan(some, false, AlbumParts(), ""))) {
+                val lays = AlbumPages.layout(sheet.bands); assertEquals(AlbumPages.ROOM, lays.sumOf { it.height.toDouble() }.toFloat(), .5f)
+                sheet.bands.zip(lays).forEach { (band, lay) -> assertTrue(AlbumPages.title(band) + lay.rows(band.maxOf { it.coins.size }) * AlbumPages.ROW * lay.grow <= lay.height + .5f) }
+            }
+        }
+    }
 }

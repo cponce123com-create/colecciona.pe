@@ -265,8 +265,9 @@ private val NoClip = object : androidx.compose.ui.graphics.Shape {
 
 @Composable
 private fun Count(icon: ImageVector, value: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(modifier.height(50.dp).press(CircleShape, onClick = onClick).background(Tone.Hollow).padding(horizontal = 14.dp), Arrangement.Center, Alignment.CenterVertically) {
-        Icon(icon, null, tint = Tone.Corn, modifier = Modifier.size(22.dp))
+    Row(modifier.height(50.dp).press(CircleShape, onClick = onClick).background(Tone.Hollow).padding(horizontal = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
+        // Con letra grande no cabe todo: se queda el texto, que es lo que se lee.
+        if (LocalDensity.current.fontScale <= 1.15f) Icon(icon, null, tint = Tone.Corn, modifier = Modifier.size(22.dp))
         Text("$value", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         Text(label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Tone.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -54,6 +54,6 @@ class CatalogUpdatesTest {
     }
     @Test fun refusesStrangeFiles() {
         assertThrows(IllegalArgumentException::class.java) { CatalogUpdates.parse(newer(ByteArray(1)).replace("cer-07.webp", "../x.webp")) }
-        assertThrows(IllegalArgumentException::class.java) { CatalogUpdates.parse(newer(ByteArray(1)).replace("https://example.org/", "http://example.org/")) }
+        assertThrows(IllegalArgumentException::class.java) { CatalogUpdates.parse(newer(ByteArray(1)).replace("https:", "http:")) }
     }
 }
