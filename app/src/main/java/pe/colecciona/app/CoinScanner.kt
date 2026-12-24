@@ -83,7 +83,7 @@ internal object CoinScanner {
     }
 
     private fun identify(model: CoinClassifier, image: GrayImage, circle: CoinCircle, silver: Boolean): Found {
-        val ranking = model.rank(ReliefDescriptor.field(image, circle.x, circle.y, circle.radius), silver)
+        val ranking = model.rank(image, circle, silver)
         val r = circle.radius
         val bounds = Rect((circle.x - r).roundToInt(), (circle.y - r).roundToInt(), (circle.x + r).roundToInt(), (circle.y + r).roundToInt())
         return Found(bounds, ranking, CoinClassifier.verdict(ranking))

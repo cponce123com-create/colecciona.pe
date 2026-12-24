@@ -15,10 +15,10 @@ AQUI=Path(__file__).resolve().parent; RAIZ=AQUI.parents[1]
 R=str(RAIZ/'app/src/main/res/drawable-nodpi')+'/'
 SALIDA=RAIZ/'app/src/main/assets/coin_model.bin'
 
-def compilar():
-    so=Path(tempfile.gettempdir())/f'relieve-{os.getuid()}.so'
-    if not so.exists() or so.stat().st_mtime<(AQUI/'relieve.c').stat().st_mtime:
-        tmp=so.with_suffix(f'.{os.getpid()}'); subprocess.check_call(['gcc','-O3','-ffast-math','-shared','-fPIC',str(AQUI/'relieve.c'),'-o',str(tmp),'-lm']); tmp.replace(so)
+def compilar(nombre='relieve'):
+    fuente=AQUI/f'{nombre}.c'; so=Path(tempfile.gettempdir())/f'{nombre}-{os.getuid()}.so'
+    if not so.exists() or so.stat().st_mtime<fuente.stat().st_mtime:
+        tmp=so.with_suffix(f'.{os.getpid()}'); subprocess.check_call(['gcc','-O3','-ffast-math','-shared','-fPIC',str(fuente),'-o',str(tmp),'-lm']); tmp.replace(so)
     return so
 
 # --- Catálogo: recorta cada moneda de su lámina -----------------------------------------
@@ -119,24 +119,13 @@ def rank(M,g,c=None,full=False):
         if len(used)==3: break
     q=np.argsort(-best); return [(M['ids'][i],float(best[i])) for i in q]
 
-def exportar(M_):
-    n,d=M_['c'].shape
-    with open(SALIDA,'wb') as f:
-        f.write(struct.pack('>4i',1,n,d,D))
-        for i in M_['ids']: b=i.encode(); f.write(struct.pack('>H',len(b))+b)
-        for a in(M_['m'],M_['p'],M_['c']): f.write(np.ascontiguousarray(a).astype('>f4').tobytes())
-
 def main():
+    import puntos
     n=int(sys.argv[1]) if len(sys.argv)>1 else 400
     ob=[k for k in o if k[:3] in('rop','con','rec','cer')]
     jobs=[(k,1000+i,n) for i,k in enumerate(ids)]+[('anv-'+k,5000+i,n//8+1) for i,k in enumerate(ob)]
     with Pool() as p: res=p.map(one,jobs,chunksize=2)
     X=np.concatenate([a for _,a in res]); y=np.concatenate([[IDS.index(k) if k in ids else len(ids)]*len(a) for k,a in res])
-    M_=fit(X,y,set(range(len(IDS)))); exportar(M_)
-    sol=[i for i,k in enumerate(M_['ids']) if k[:3] not in('bic','pla')]; MS=dict(M_,c=M_['c'][sol],ids=[M_['ids'][i] for i in sol])
-    for k,g in real().items(): print('foto real',k,[(a,round(b,2)) for a,b in rank(MS,g)[:3]])
-    g=np.random.default_rng(177); T=[]
-    for _ in range(600): k=MS['ids'][g.integers(len(sol)-1)]; q=rank(MS,sim(r[k],g)); T.append((q[0][0]==k,q[0][1]>=.68 and q[0][1]-q[1][1]>=.08))
-    T=np.array(T); print('simuladas: primera %.3f, seguras %.3f, error entre seguras %.4f'%(T[:,0].mean(),T[:,1].mean(),1-T[T[:,1],0].mean()))
+    puntos.completar(fit(X,y,set(range(len(IDS)))),SALIDA,n)
 
 if __name__=='__main__': main()
