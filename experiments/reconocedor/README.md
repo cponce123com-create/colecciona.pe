@@ -11,7 +11,7 @@ python experiments/reconocedor/reales.py copia.zip    # después: enseña con fo
 
 ## Fotos reales
 
-`reales.py` recibe el ZIP de «Exportar copia con fotos», quita repetidas, endereza cada moneda, avisa si una etiqueta parece equivocada y afina las tres etapas. Las fotos son de su dueño y **no se guardan en el repositorio**. El modelo actual usa 103 fotos de 47 diseños, más `esp-01`, que se aprendió solo de fotos porque no tiene lámina.
+`reales.py` recibe el ZIP de «Exportar copia con fotos», quita repetidas, endereza cada moneda, deja una hoja para revisar los nombres a ojo (el aviso automático no detectó las dos etiquetas equivocadas de este lote) y afina las tres etapas. Las fotos son de su dueño y **no se guardan en el repositorio**. El modelo actual usa 103 fotos de 47 diseños, más `esp-01`, que se aprendió solo de fotos porque no tiene lámina.
 
 Examen con 57 fotos reales que la red de examen no vio (una sola toma):
 

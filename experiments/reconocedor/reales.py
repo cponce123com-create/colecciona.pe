@@ -5,7 +5,8 @@ Uso:  python entrenar.py                       # deja los datos base en la carpe
       python reales.py copia.zip [nombres.json]
 
 El ZIP es el de "Exportar copia con fotos". Las fotos son de su dueno y no se guardan en el repositorio.
-nombres.json corrige etiquetas: {"con-09_xxxx.png": "con-07"}. Las sospechosas se listan y no se usan.
+nombres.json corrige etiquetas: {"con-09_xxxx.png": "con-07"}. Las muy sospechosas se listan y no se usan, pero
+no detecta todas: revisa siempre la hoja de monedas que deja en la carpeta temporal.
 La unica imagen incluida es la de esp-01, que no tiene lamina de catalogo.
 """
 import hashlib, json, sys, zipfile
@@ -121,6 +122,8 @@ def main():
     with get_context('fork').Pool(None,init_red,(base,)) as p: S=p.map(enderezar,L)
     for n,k,_,otra in S:
         if otra and n not in nombres: print('REVISAR',n,'dice',k,'pero parece',otra,'(no se usa)')
+    T=[cv2.putText(cv2.createCLAHE(3,(4,4)).apply(cv2.resize(u,(200,200))),k+' '+n.split('_')[-1][:8],(3,12),0,.42,255,1) for n,k,u,_ in S]; T+=[np.zeros((200,200),np.uint8)]*((-len(T))%10)
+    cv2.imwrite(str(TMP/'monedas-hoja.jpg'),np.vstack([np.hstack(T[i:i+10]) for i in range(0,len(T),10)])); print('Revisa los nombres a ojo en',TMP/'monedas-hoja.jpg')
     R=[(n,k,u) for n,k,u,otra in S if not otra or n in nombres]+propias(); print(len(R),'fotos de',len({x[1] for x in R}),'disenos')
     if otras: print('sin usar: fotos de',NUEVAS,'en el ZIP; llegan giradas y la red base no las conoce')
     M,P=etapas(R); red=plegar(*afinar(R,ep)); escribir(salida,M,P,red,PESOS); print('listo',salida)
