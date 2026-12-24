@@ -19,7 +19,11 @@ jobs:
         env:
           CLAVE_APP: ${{ secrets.CLAVE_APP }}
         run: |
-          if [ -z "$CLAVE_APP" ]; then echo "::warning::Falta el secreto CLAVE_APP: este APK no podrá actualizar a otro."; exit 0; fi
+          if [ -z "$CLAVE_APP" ]; then
+            echo "::warning::Falta el secreto CLAVE_APP: este APK no podrá actualizar a otro."
+            pase=$(openssl rand -hex 16); keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/pasajera.p12" -alias colecciona -keyalg RSA -keysize 2048 -validity 365 -storepass "$pase" -dname "CN=Pasajera"
+            CLAVE_APP="$pase:$(base64 -w0 "$RUNNER_TEMP/pasajera.p12")"
+          fi
           clave=$(printf %s "$CLAVE_APP" | tr -d '[:space:]')
           echo "::add-mask::${clave%%:*}"
           printf %s "${clave#*:}" | base64 -d > "$RUNNER_TEMP/firma.p12"
