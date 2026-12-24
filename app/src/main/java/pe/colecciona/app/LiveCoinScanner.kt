@@ -51,8 +51,10 @@ import kotlinx.coroutines.withContext
 private class Counted(val coinId: String, val taughtAt: Long?)
 
 /** Lo que se vio en un fotograma: [found] es nulo si no había una moneda en la guía. */
-private class LiveFrame(val found: CoinScanner.Found?, val crop: Bitmap?)
+private class LiveFrame(val found: CoinScanner.Found?, val crop: Bitmap?, val side: Int, val takes: Int)
 
+/** Tomas que se esperan antes de pedir ayuda al usuario. */
+private const val PATIENCE = 6
 private val GOOD = Color(0xFF6FE3A1)
 private val MAYBE = Color(0xFFFFD66F)
 
@@ -86,7 +88,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     var shownAt by remember { mutableLongStateOf(0L) }
     var misses by remember { mutableIntStateOf(0) }
     val session = remember { mutableStateListOf<Counted>() }
-    val counter = remember { LiveCounter() }
+    val counter = remember { LiveCounter(frames = 2) }
     val voice = remember { if (captureMode) null else CoinVoice(context) }
     DisposableEffect(voice) { onDispose { voice?.close() } }
 
@@ -120,7 +122,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         else {
             misses = 0
             // Las opciones dudosas se mantienen quietas un momento para poder tocarlas.
-            val holding = found.verdict == CoinVerdict.DOUBTFUL && shown?.found?.verdict == CoinVerdict.DOUBTFUL && now - shownAt < 1500
+            val holding = found.verdict == CoinVerdict.DOUBTFUL && (shown?.takes ?: 0) >= PATIENCE && shown?.found?.verdict == CoinVerdict.DOUBTFUL && now - shownAt < 1500
             if (!holding) { shown = frame; shownAt = now }
         }
         val id = counter.observe(found?.sureId, found != null)
@@ -150,12 +152,15 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build()).build().also { imageCapture = it }
                     } else {
                         var lastTime = 0L; var failures = 0; var samples = 0; var spent = 0L
-                        ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build().also { analyzer ->
+                        val evidence = EvidenceAccumulator(); var lastSilver = silverNow.get()
+                        val detail = ResolutionStrategy(Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(detail).build()).build().also { analyzer ->
                             analysis = analyzer
                             analyzer.setAnalyzer(executor) { frame ->
                                 try {
                                     val started = SystemClock.elapsedRealtime()
-                                    if (disposed.get() || started - lastTime < 200) return@setAnalyzer
+                                    if (disposed.get() || started - lastTime < 80) return@setAnalyzer
                                     lastTime = started
                                     val vw = previewView.width; val vh = previewView.height
                                     if (vw <= 0 || vh <= 0) return@setAnalyzer
@@ -164,12 +169,21 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                                     val guide = FrameGeometry.guide(if (sideways) raw.height else raw.width, if (sideways) raw.width else raw.height, vw, vh)
                                     val src = FrameGeometry.toRaw(guide, raw.width, raw.height, angle)
                                     val photo = upright(Bitmap.createBitmap(raw, src.left, src.top, src.right - src.left, src.bottom - src.top), angle)
-                                    val found = CoinScanner.scanOne(model, photo, silverNow.get())
+                                    val withSilver = silverNow.get()
+                                    if (withSilver != lastSilver) { evidence.reset(); lastSilver = withSilver }
+                                    val single = CoinScanner.scanOne(model, photo, withSilver)
+                                    val joined = evidence.add(single?.ranking)
+                                    val found = single?.let {
+                                        val verdict = CoinClassifier.verdict(joined, CoinClassifier.SURE_LIVE)
+                                        // Una sola toma no basta para contar.
+                                        it.copy(ranking = joined, verdict = if (verdict == CoinVerdict.SURE && evidence.count < 2) CoinVerdict.DOUBTFUL else verdict)
+                                    }
                                     val crop = if (found?.verdict == CoinVerdict.DOUBTFUL) {
                                         val b = android.graphics.Rect(found.bounds)
                                         if (b.intersect(0, 0, photo.width, photo.height)) Bitmap.createBitmap(photo, b.left, b.top, b.width(), b.height()) else null
                                     } else null
-                                    main.execute { if (!disposed.get()) { ready = true; onFrame(LiveFrame(found, crop)) } }
+                                    val takes = evidence.count
+                                    main.execute { if (!disposed.get()) { ready = true; onFrame(LiveFrame(found, crop, photo.width, takes)) } }
                                     failures = 0
                                     if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                                         spent += SystemClock.elapsedRealtime() - started
@@ -213,6 +227,12 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             if (!captureMode) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val color = when (found?.verdict) { CoinVerdict.SURE -> GOOD; CoinVerdict.DOUBTFUL, CoinVerdict.SHIELD -> MAYBE; else -> Color.White.copy(alpha = .9f) }
                 drawCircle(color, radius = minOf(size.width, size.height) * .35f, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(width = (if (found?.verdict == CoinVerdict.SURE) 6 else 3).dp.toPx()))
+                // Puntos distintivos que coinciden con el diseño más probable.
+                val check = found?.ranking?.firstOrNull()?.points; val photoSide = shown?.side ?: 0
+                if (check != null && photoSide > 0 && found?.verdict != CoinVerdict.UNKNOWN) {
+                    val guide = minOf(size.width, size.height) * .70f; val left = (size.width - guide) / 2f; val top = (size.height - guide) / 2f
+                    for (i in check.matched.indices) if (check.matched[i]) drawCircle(color, radius = 3.dp.toPx(), center = Offset(left + check.x[i] / photoSide * guide, top + check.y[i] / photoSide * guide))
+                }
             }
         }
         if (granted) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,11 +272,13 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                 found.verdict == CoinVerdict.SURE -> {
                     val id = found.sureId!!; val quantity = owned[id] ?: 0
                     Text(name(id), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text(if (quantity == 0) "Te falta en la colección" else "Tienes $quantity", style = MaterialTheme.typography.bodyMedium)
+                    val hits = found.ranking.first().points?.hits
+                    Text((if (quantity == 0) "Te falta en la colección" else "Tienes $quantity") + if (hits != null) " · $hits puntos coinciden" else "", style = MaterialTheme.typography.bodyMedium)
                     if (auto) Text(message ?: "Mantenla quieta…", style = MaterialTheme.typography.bodySmall)
                     else Button(onClick = { add(id) }, modifier = Modifier.fillMaxWidth()) { Text("Sumar 1") }
                 }
                 found.verdict == CoinVerdict.SHIELD -> Text("Esta es la cara del escudo, igual en todas. Voltea la moneda.", style = MaterialTheme.typography.titleMedium)
+                found.verdict == CoinVerdict.DOUBTFUL && (shown?.takes ?: 0) < PATIENCE -> Text("Comprobando… mantenla quieta.", style = MaterialTheme.typography.titleMedium)
                 found.verdict == CoinVerdict.DOUBTFUL -> {
                     Text("No estoy seguro. Toca la que sea y la aprendo:", style = MaterialTheme.typography.titleSmall)
                     val crop = shown?.crop

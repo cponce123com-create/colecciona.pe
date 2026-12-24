@@ -11,3 +11,4 @@ local.properties
 captures/
 *.hprof
 .DS_Store
+__pycache__/

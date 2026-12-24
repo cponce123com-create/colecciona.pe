@@ -187,19 +187,8 @@ internal object ReliefDescriptor {
     /** Puntos de contorno: x, y (−1..1), fuerza y ángulo sin signo (0..1) por cada punto. */
     class Field(val points: FloatArray, val count: Int)
 
-    private fun gaussKernel(sigma: Float): FloatArray {
-        val r = ceil(3 * sigma).toInt()
-        val k = FloatArray(2 * r + 1) { exp(-(it - r) * (it - r) / (2 * sigma * sigma)) }
-        val z = k.sum(); for (i in k.indices) k[i] /= z
-        return k
-    }
-    private val fine = gaussKernel(1f)
-    private val wide = gaussKernel(8f)
-    private fun blur(a: FloatArray, k: FloatArray, t: FloatArray) {
-        val n = SIDE; val r = k.size / 2
-        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in -r..r) { val q = x + i; v += k[i + r] * a[y * n + if (q < 0) 0 else if (q >= n) n - 1 else q] }; t[y * n + x] = v }
-        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in -r..r) { val q = y + i; v += k[i + r] * t[(if (q < 0) 0 else if (q >= n) n - 1 else q) * n + x] }; a[y * n + x] = v }
-    }
+    private val fine = Smoothing.kernel(1f)
+    private val wide = Smoothing.kernel(8f)
 
     fun field(g: GrayImage, cx: Float, cy: Float, radius: Float): Field {
         val n = SIDE; val w = g.width; val h = g.height
@@ -215,7 +204,7 @@ internal object ReliefDescriptor {
             }
             a[y * n + x] = v / (k * k)
         }
-        blur(a, fine, t)
+        Smoothing.blur(a, n, fine, t)
         val m = FloatArray(n * n); val e = FloatArray(n * n); val angle = FloatArray(n * n)
         for (y in 0 until n) for (x in 0 until n) {
             val i = y * n + x
@@ -226,7 +215,7 @@ internal object ReliefDescriptor {
             angle[i] = if (wrapped >= 1f) 0f else wrapped
             e[i] = m[i] * m[i]
         }
-        blur(e, wide, t)
+        Smoothing.blur(e, n, wide, t)
         val points = FloatArray(4 * n * n); var count = 0
         for (y in 0 until n) for (x in 0 until n) {
             val px = (x + .5f) / n * 2 - 1; val py = (y + .5f) / n * 2 - 1
@@ -264,12 +253,180 @@ internal object ReliefDescriptor {
     data class Pose(val rotation: Float, val scale: Float = 1f, val dx: Float = 0f, val dy: Float = 0f)
 }
 
-/** Resultado del reconocimiento. `similarity` es un puntaje de parecido, no una probabilidad. */
-internal data class CoinCandidate(val coinId: String, val similarity: Float)
+/**
+ * Un diseño posible. `similarity` es el parecido general; `certainty` va de 0 a 1 y junta ese parecido
+ * con los puntos distintivos que coinciden. `evidence` es lo mismo sin normalizar, para sumar varias tomas.
+ */
+internal data class CoinCandidate(val coinId: String, val similarity: Float, val evidence: Float = 0f, val certainty: Float = 0f, val points: PointCheck? = null)
+
+/** Puntos comprobados: x, y en píxeles de la imagen original; [matched] dice cuáles coinciden y encajan entre sí. */
+internal class PointCheck(val x: FloatArray, val y: FloatArray, val matched: BooleanArray, val response: Float) {
+    val hits: Int = matched.count { it }
+    val total: Int get() = matched.size
+}
 
 internal enum class CoinVerdict { SURE, DOUBTFUL, SHIELD, UNKNOWN }
 
-internal class CoinClassifier private constructor(private val ids: List<String>, private val dims: Int, private val mean: FloatArray, private val projection: FloatArray, private val centers: Array<FloatArray>) {
+/**
+ * Descriptores locales de la moneda puesta derecha. Cada posición de una rejilla de 33×33 resume los
+ * contornos que la rodean; [PointMap] compara ahí los puntos distintivos de cada diseño.
+ */
+internal class LocalRelief(private val g: GrayImage, private val circle: CoinCircle, private val pose: ReliefDescriptor.Pose) {
+    private val integral = Array(BINS) { FloatArray((N + 1) * (N + 1)) }
+    private val cache = arrayOfNulls<FloatArray>(GRID * GRID)
+    private val c = cos(pose.rotation); private val s = sin(pose.rotation)
+
+    init {
+        val a = FloatArray(N * N); val t = FloatArray(N * N)
+        val k = ceil(2 * circle.radius / N / pose.scale).toInt().coerceIn(1, 4); val w = g.width; val h = g.height
+        for (y in 0 until N) for (x in 0 until N) {
+            var v = 0f
+            for (j in 0 until k) for (i in 0 until k) {
+                val u0 = (x + (i + .5f) / k) / N * 2 - 1; val v0 = (y + (j + .5f) / k) / N * 2 - 1
+                val fx = (imageX(u0, v0) - .5f).coerceIn(0f, w - 1f); val fy = (imageY(u0, v0) - .5f).coerceIn(0f, h - 1f)
+                val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1); val u = fx - x0; val q = fy - y0
+                v += (g.at(y0 * w + x0) * (1 - u) + g.at(y0 * w + x1) * u) * (1 - q) + (g.at(y1 * w + x0) * (1 - u) + g.at(y1 * w + x1) * u) * q
+            }
+            a[y * N + x] = v / (k * k)
+        }
+        Smoothing.blur(a, N, fine, t)
+        val m = FloatArray(N * N); val e = FloatArray(N * N); val angle = FloatArray(N * N)
+        for (y in 0 until N) for (x in 0 until N) {
+            val i = y * N + x
+            val gx = a[y * N + min(x + 1, N - 1)] - a[y * N + max(x - 1, 0)]; val gy = a[min(y + 1, N - 1) * N + x] - a[max(y - 1, 0) * N + x]
+            val px = (x + .5f) / N * 2 - 1; val py = (y + .5f) / N * 2 - 1
+            m[i] = if (px * px + py * py < .92f * .92f) sqrt(gx * gx + gy * gy) else 0f
+            val f = atan2(gy, gx) / PI.toFloat(); val wrapped = f - floor(f); angle[i] = if (wrapped >= 1f) 0f else wrapped
+            e[i] = m[i] * m[i]
+        }
+        Smoothing.blur(e, N, wide, t)
+        val row = FloatArray(BINS)
+        for (y in 0 until N) {
+            row.fill(0f)
+            for (x in 0 until N) {
+                val i = y * N + x; val v = min(2.5f, m[i] / (sqrt(e[i]) + .7f)); val f = angle[i] * BINS; val bin = f.toInt(); val u = f - bin; val b = bin % BINS
+                row[b] += v * (1 - u); row[(b + 1) % BINS] += v * u
+                val at = (y + 1) * (N + 1) + x + 1
+                for (q in 0 until BINS) integral[q][at] = integral[q][at - N - 1] + row[q]
+            }
+        }
+    }
+
+    /** De coordenadas de la moneda derecha (−1..1) a píxeles de la imagen. */
+    fun imageX(u: Float, v: Float): Float { val x = (u - pose.dx) / pose.scale; val y = (v - pose.dy) / pose.scale; return circle.x + circle.radius * (x * c + y * s) }
+    fun imageY(u: Float, v: Float): Float { val x = (u - pose.dx) / pose.scale; val y = (v - pose.dy) / pose.scale; return circle.y + circle.radius * (-x * s + y * c) }
+
+    /** Descriptor de una celda, centrado con el promedio de todos los diseños y con norma 1. */
+    fun at(cell: Int, mean: FloatArray): FloatArray = cache[cell] ?: FloatArray(SIZE).also { out ->
+        val cx = START + (cell % GRID) * STEP; val cy = START + (cell / GRID) * STEP; var total = 0f; var n = 0
+        for (v in -1..1) for (u in -1..1) {
+            val x0 = max(0, cx + u * CELL - 3); val y0 = max(0, cy + v * CELL - 3); val x1 = min(N, cx + u * CELL - 3 + CELL); val y1 = min(N, cy + v * CELL - 3 + CELL)
+            for (q in 0 until BINS) {
+                val i = integral[q]; val sum = max(0f, i[y1 * (N + 1) + x1] - i[y0 * (N + 1) + x1] - i[y1 * (N + 1) + x0] + i[y0 * (N + 1) + x0])
+                total += sum; out[n++] = sqrt(sum)
+            }
+        }
+        val scale = 1 / sqrt(total + 40f); var norm = 0f
+        for (i in out.indices) { out[i] = out[i] * scale - mean[cell * SIZE + i]; norm += out[i] * out[i] }
+        norm = 1 / (sqrt(norm) + 1e-6f); for (i in out.indices) out[i] *= norm
+        cache[cell] = out
+    }
+
+    companion object {
+        const val N = 160; const val BINS = 8; const val GRID = 33; const val SIZE = 9 * BINS
+        private const val START = 16; private const val STEP = 4; private const val CELL = 7
+        private val fine = Smoothing.kernel(1.2f); private val wide = Smoothing.kernel(10f)
+        fun unit(index: Int): Float = (START + index * STEP + .5f) / (N / 2) - 1
+    }
+}
+
+internal object Smoothing {
+    fun kernel(sigma: Float): FloatArray {
+        val r = ceil(3 * sigma).toInt()
+        val k = FloatArray(2 * r + 1) { exp(-(it - r) * (it - r) / (2 * sigma * sigma)) }
+        val z = k.sum(); for (i in k.indices) k[i] /= z
+        return k
+    }
+    /** Desenfoque separable de una imagen de n×n; repite el borde. */
+    fun blur(a: FloatArray, n: Int, k: FloatArray, t: FloatArray) {
+        val r = k.size / 2
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in -r..r) { val q = x + i; v += k[i + r] * a[y * n + if (q < 0) 0 else if (q >= n) n - 1 else q] }; t[y * n + x] = v }
+        for (y in 0 until n) for (x in 0 until n) { var v = 0f; for (i in -r..r) { val q = y + i; v += k[i + r] * t[(if (q < 0) 0 else if (q >= n) n - 1 else q) * n + x] }; a[y * n + x] = v }
+    }
+}
+
+/**
+ * Los puntos distintivos de cada diseño: lugares cuyo relieve se ve siempre en esa moneda y casi nunca
+ * en las demás. Un punto cuenta si aparece cerca de donde debe y si su corrimiento es coherente con el resto.
+ */
+internal class PointMap(private val mean: FloatArray, private val cells: Array<IntArray>, private val limits: Array<FloatArray>, private val templates: Array<FloatArray>, private val weights: FloatArray) {
+    fun check(relief: LocalRelief, design: Int): PointCheck {
+        val cell = cells[design]; val limit = limits[design]; val template = templates[design]; val n = cell.size
+        val dx = FloatArray(n); val dy = FloatArray(n); val u = FloatArray(n); val v = FloatArray(n); val hit = BooleanArray(n); var total = 0f
+        for (p in 0 until n) {
+            val row = cell[p] / GRID; val col = cell[p] % GRID; var best = -2f
+            for (a in -REACH..REACH) for (b in -REACH..REACH) {
+                val d = relief.at((row + a).coerceIn(0, GRID - 1) * GRID + (col + b).coerceIn(0, GRID - 1), mean)
+                var s = 0f; val base = p * LocalRelief.SIZE; for (i in 0 until LocalRelief.SIZE) s += d[i] * template[base + i]
+                if (s > best) { best = s; dx[p] = b.toFloat(); dy[p] = a.toFloat() }
+            }
+            total += best; hit[p] = best > limit[p]; u[p] = LocalRelief.unit(col); v[p] = LocalRelief.unit(row)
+        }
+        val kept = if (hit.count { it } >= 4) coherent(u, v, dx, dy, hit) else hit
+        val step = 2f * 4 / LocalRelief.N
+        return PointCheck(FloatArray(n) { relief.imageX(u[it] + dx[it] * step, v[it] + dy[it] * step) }, FloatArray(n) { relief.imageY(u[it] + dx[it] * step, v[it] + dy[it] * step) }, kept, total / n)
+    }
+
+    /** Ajusta un solo giro, escala y desplazamiento a los aciertos y descarta los que no encajan. */
+    private fun coherent(u: FloatArray, v: FloatArray, dx: FloatArray, dy: FloatArray, hit: BooleanArray): BooleanArray {
+        var kept = hit.copyOf()
+        repeat(3) {
+            if (kept.count { it } < 4) return kept
+            val m = Array(4) { DoubleArray(5) }
+            fun add(row: DoubleArray, value: Float) { for (i in 0..3) { for (j in 0..3) m[i][j] += row[i] * row[j]; m[i][4] += row[i] * value } }
+            for (i in u.indices) if (kept[i]) { add(doubleArrayOf(u[i].toDouble(), -v[i].toDouble(), 1.0, 0.0), dx[i]); add(doubleArrayOf(v[i].toDouble(), u[i].toDouble(), 0.0, 1.0), dy[i]) }
+            for (i in 0..3) m[i][i] += 1e-6
+            for (i in 0..3) {
+                val pivot = (i..3).maxByOrNull { abs(m[it][i]) }!!; val swap = m[i]; m[i] = m[pivot]; m[pivot] = swap
+                for (r in 0..3) if (r != i) { val f = m[r][i] / m[i][i]; for (j in i..4) m[r][j] -= f * m[i][j] }
+            }
+            val t = DoubleArray(4) { m[it][4] / m[it][it] }
+            kept = BooleanArray(u.size) { i ->
+                val ex = t[0] * u[i] - t[1] * v[i] + t[2] - dx[i]; val ey = t[0] * v[i] + t[1] * u[i] + t[3] - dy[i]
+                hit[i] && sqrt(ex * ex + ey * ey) < 1.5
+            }
+        }
+        return kept
+    }
+
+    /** Evidencia a favor del diseño; 0 es el punto de equilibrio con «no es ninguna del catálogo». */
+    fun evidence(similarity: Float, check: PointCheck): Float {
+        val share = check.hits.toFloat() / check.total
+        return weights[0] * similarity + weights[1] * share + weights[2] * check.response + weights[3] * share * share - weights[4]
+    }
+
+    companion object {
+        private const val GRID = LocalRelief.GRID
+        private const val REACH = 2
+        fun read(data: DataInputStream, designs: Int): PointMap {
+            val positions = data.readInt(); val size = data.readInt(); val points = data.readInt()
+            require(positions == GRID * GRID && size == LocalRelief.SIZE && points in 4..500)
+            fun shorts(n: Int): ShortArray { val b = ByteArray(n * 2); data.readFully(b); return ShortArray(n).also { java.nio.ByteBuffer.wrap(b).asShortBuffer().get(it) } }
+            val mean = shorts(positions * size).let { raw -> FloatArray(raw.size) { raw[it] / 32767f } }
+            val cells = ArrayList<IntArray>(); val limits = ArrayList<FloatArray>(); val templates = ArrayList<FloatArray>()
+            repeat(designs) {
+                cells.add(shorts(points).let { raw -> IntArray(points) { raw[it].toInt().also { c -> require(c in 0 until positions) } } })
+                limits.add(FloatArray(points) { data.readFloat() })
+                val scale = FloatArray(points) { data.readFloat() / 127f }
+                val raw = ByteArray(points * size); data.readFully(raw)
+                templates.add(FloatArray(raw.size) { raw[it] * scale[it / size] })
+            }
+            return PointMap(mean, cells.toTypedArray(), limits.toTypedArray(), templates.toTypedArray(), FloatArray(5) { data.readFloat() })
+        }
+    }
+}
+
+internal class CoinClassifier private constructor(private val ids: List<String>, private val dims: Int, private val mean: FloatArray, private val projection: FloatArray, private val centers: Array<FloatArray>, private val points: PointMap) {
     private fun project(descriptor: FloatArray, out: FloatArray) {
         out.fill(0f)
         for (i in 0 until ReliefDescriptor.SIZE) { val v = descriptor[i] - mean[i]; val row = i * dims; for (d in 0 until dims) out[d] += v * projection[row + d] }
@@ -277,10 +434,10 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     }
 
     /** Busca giro y ajuste fino; [visit] recibe cada vector probado y devuelve su mejor puntaje. */
-    private fun explore(field: ReliefDescriptor.Field, visit: (FloatArray) -> Float) {
+    private fun explore(field: ReliefDescriptor.Field, visit: (FloatArray, ReliefDescriptor.Pose) -> Float) {
         val descriptor = FloatArray(ReliefDescriptor.SIZE); val vector = FloatArray(dims)
         fun rate(pose: ReliefDescriptor.Pose): FloatArray { ReliefDescriptor.describe(field, pose, descriptor); project(descriptor, vector); return vector }
-        val coarse = FloatArray(TURNS) { visit(rate(ReliefDescriptor.Pose((2 * PI * it / TURNS).toFloat()))) }
+        val coarse = FloatArray(TURNS) { val pose = ReliefDescriptor.Pose((2 * PI * it / TURNS).toFloat()); visit(rate(pose), pose) }
         val starts = ArrayList<Int>()
         for (i in coarse.indices.sortedByDescending { coarse[it] }) {
             if (starts.any { val d = abs(it - i); min(d, TURNS - d) < 3 }) continue
@@ -293,23 +450,33 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
                 val origin = pose
                 for (s in STEPS) {
                     val p = ReliefDescriptor.Pose(origin.rotation + s[0], origin.scale + s[1], origin.dx + s[2], origin.dy + s[3])
-                    val score = visit(rate(p)); if (score > current) { current = score; next = p }
+                    val score = visit(rate(p), p); if (score > current) { current = score; next = p }
                 }
                 pose = next ?: break
             }
         }
     }
 
-    /** Candidatas ordenadas. Incluye [SHIELD] cuando se ve el lado del escudo, común a todas. */
-    fun rank(field: ReliefDescriptor.Field, includeSilver: Boolean): List<CoinCandidate> {
+    /**
+     * Candidatas ordenadas. Primero elige las más parecidas y luego comprueba sus puntos distintivos.
+     * Incluye [SHIELD] cuando se ve el lado del escudo, común a todas.
+     */
+    fun rank(image: GrayImage, circle: CoinCircle, includeSilver: Boolean): List<CoinCandidate> {
+        val field = ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)
         val active = ids.indices.filter { includeSilver || !isSilver(ids[it]) }.toIntArray()
-        val best = FloatArray(ids.size) { -1f }
-        explore(field) { vector ->
+        val best = FloatArray(ids.size) { -1f }; val poses = arrayOfNulls<ReliefDescriptor.Pose>(ids.size)
+        explore(field) { vector, pose ->
             var top = -1f
-            for (c in active) { val s = dot(vector, centers[c]); if (s > best[c]) best[c] = s; if (s > top) top = s }
+            for (c in active) { val s = dot(vector, centers[c]); if (s > best[c]) { best[c] = s; poses[c] = pose }; if (s > top) top = s }
             top
         }
-        return active.map { CoinCandidate(ids[it], best[it]) }.sortedByDescending { it.similarity }
+        val reliefs = HashMap<ReliefDescriptor.Pose, LocalRelief>()
+        val checked = active.sortedByDescending { best[it] }.take(CHECKED).map { c ->
+            val pose = poses[c]!!
+            val check = points.check(reliefs.getOrPut(pose) { LocalRelief(image, circle, pose) }, c)
+            CoinCandidate(ids[c], best[c], points.evidence(best[c], check), points = check)
+        }
+        return withCertainty(checked)
     }
 
     class Lesson(val coinId: String, val vector: FloatArray, val similarity: Float)
@@ -318,7 +485,7 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
     fun study(field: ReliefDescriptor.Field, coinId: String): Lesson? {
         val index = ids.indexOf(coinId); if (index < 0) return null
         var best = -1f; val kept = FloatArray(dims)
-        explore(field) { vector -> val s = dot(vector, centers[index]); if (s > best) { best = s; vector.copyInto(kept) }; s }
+        explore(field) { vector, _ -> val s = dot(vector, centers[index]); if (s > best) { best = s; vector.copyInto(kept) }; s }
         return Lesson(coinId, kept, best)
     }
 
@@ -331,7 +498,7 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
             group.sortedByDescending { it.similarity }.take(5).forEach { lesson -> for (d in 0 until dims) center[d] += LESSON_WEIGHT * lesson.vector[d] }
             normalize(center)
         }
-        return CoinClassifier(ids, dims, mean, projection, updated)
+        return CoinClassifier(ids, dims, mean, projection, updated, points)
     }
 
     val coinIds: List<String> get() = ids.filter { it != SHIELD }
@@ -341,10 +508,12 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
         private const val TURNS = 60
         private const val LESSON_WEIGHT = .35f
         const val MIN_LESSON = .45f
-        // Umbrales medidos con fotos simuladas; ver experiments/reconocedor/README.md.
-        const val SURE = .68f
-        const val MARGIN = .08f
-        const val POSSIBLE = .5f
+        /** Diseños que pasan a la comprobación por puntos. */
+        private const val CHECKED = 6
+        // Certezas calibradas con fotos simuladas; ver experiments/reconocedor/README.md.
+        const val SURE = .9f
+        const val SURE_LIVE = .95f
+        const val NOTHING = .12f
         private val TILT = Math.toRadians(3.0).toFloat()
         private val STEPS = arrayOf(
             floatArrayOf(TILT, 0f, 0f, 0f), floatArrayOf(-TILT, 0f, 0f, 0f), floatArrayOf(0f, .05f, 0f, 0f), floatArrayOf(0f, -.05f, 0f, 0f),
@@ -354,20 +523,26 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
         private fun dot(a: FloatArray, b: FloatArray): Float { var s = 0f; for (i in a.indices) s += a[i] * b[i]; return s }
         private fun normalize(a: FloatArray) { val n = 1 / (sqrt(dot(a, a)) + 1e-9f); for (i in a.indices) a[i] *= n }
 
-        fun verdict(ranking: List<CoinCandidate>): CoinVerdict {
+        /** Reparte la certeza entre las candidatas y «no es ninguna del catálogo», que vale 0. */
+        fun withCertainty(candidates: List<CoinCandidate>): List<CoinCandidate> {
+            val top = max(0f, candidates.maxOfOrNull { it.evidence } ?: 0f)
+            val total = exp(-top) + candidates.sumOf { exp(it.evidence - top).toDouble() }.toFloat()
+            return candidates.map { it.copy(certainty = exp(it.evidence - top) / total) }.sortedByDescending { it.certainty }
+        }
+
+        fun verdict(ranking: List<CoinCandidate>, sure: Float = SURE): CoinVerdict {
             val first = ranking.firstOrNull() ?: return CoinVerdict.UNKNOWN
-            val margin = first.similarity - (ranking.getOrNull(1)?.similarity ?: 0f)
             return when {
-                first.similarity < POSSIBLE -> CoinVerdict.UNKNOWN
-                first.coinId == SHIELD -> CoinVerdict.SHIELD
-                first.similarity >= SURE && margin >= MARGIN -> CoinVerdict.SURE
+                first.certainty < NOTHING -> CoinVerdict.UNKNOWN
+                first.coinId == SHIELD && first.certainty >= .5f -> CoinVerdict.SHIELD
+                first.coinId != SHIELD && first.certainty >= sure -> CoinVerdict.SURE
                 else -> CoinVerdict.DOUBTFUL
             }
         }
 
-        /** Formato: versión, clases, dimensiones, ids y matrices en float32 big-endian. */
+        /** Formato 2: versión, clases, dimensiones, ids, matrices en float32 big-endian y puntos distintivos. */
         fun read(input: InputStream): CoinClassifier = DataInputStream(input.buffered(1 shl 16)).use { data ->
-            require(data.readInt() == 1) { "Modelo incompatible" }
+            require(data.readInt() == 2) { "Modelo incompatible" }
             val classes = data.readInt(); val dims = data.readInt()
             require(classes in 2..2000 && dims in 1..1000 && data.readInt() == ReliefDescriptor.SIZE)
             val ids = List(classes) { data.readUTF() }
@@ -375,9 +550,39 @@ internal class CoinClassifier private constructor(private val ids: List<String>,
                 val bytes = ByteArray(n * 4); data.readFully(bytes)
                 return FloatArray(n).also { java.nio.ByteBuffer.wrap(bytes).asFloatBuffer().get(it) }
             }
-            CoinClassifier(ids, dims, floats(ReliefDescriptor.SIZE), floats(ReliefDescriptor.SIZE * dims), Array(classes) { floats(dims) })
+            CoinClassifier(ids, dims, floats(ReliefDescriptor.SIZE), floats(ReliefDescriptor.SIZE * dims), Array(classes) { floats(dims) }, PointMap.read(data, classes))
         }
     }
+}
+
+/**
+ * Junta lo visto en varias tomas seguidas: una sola puede tener reflejo o desenfoque, pero la moneda
+ * correcta suma evidencia en todas y las parecidas no.
+ */
+internal class EvidenceAccumulator {
+    private val total = HashMap<String, Float>()
+    private var frames = 0
+    private var missing = 0
+
+    /** Devuelve la certeza acumulada, o una lista vacía si no hay moneda. */
+    fun add(ranking: List<CoinCandidate>?): List<CoinCandidate> {
+        if (ranking.isNullOrEmpty()) { if (++missing >= 2) reset(); return emptyList() }
+        missing = 0
+        // Si esta toma muestra con claridad otro diseño, es que cambiaron la moneda.
+        val now = ranking.first(); val leader = total.maxByOrNull { it.value }?.key
+        if (leader != null && now.coinId != leader && now.certainty >= CoinClassifier.SURE) reset()
+        val seen = ranking.associateBy { it.coinId }
+        val floor = FLOOR * WEIGHT * geometric(frames)
+        for (id in total.keys + seen.keys) total[id] = DECAY * (total[id] ?: floor) + WEIGHT * max(FLOOR, seen[id]?.evidence ?: FLOOR)
+        frames++
+        return CoinClassifier.withCertainty(total.map { (id, evidence) -> seen[id]?.copy(evidence = evidence) ?: CoinCandidate(id, 0f, evidence) })
+    }
+    /** Tomas seguidas que se han juntado de esta moneda. */
+    val count: Int get() = frames
+    fun reset() { total.clear(); frames = 0; missing = 0 }
+    private fun geometric(n: Int): Float { var sum = 0f; repeat(n) { sum = DECAY * sum + 1 }; return sum }
+
+    private companion object { const val WEIGHT = .7f; const val DECAY = .9f; const val FLOOR = -6f }
 }
 
 /**

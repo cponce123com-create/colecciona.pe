@@ -60,12 +60,12 @@ Consulta el detalle de las series en [`docs/CATALOGO_SERIES.md`](docs/CATALOGO_S
 <a id="escaner"></a>
 ## ◎ Escáner
 
-Reconoce el diseño por los contornos del relieve, en el teléfono y sin internet.
+Reconoce el diseño por los contornos del relieve y lo confirma con 64 puntos distintivos por moneda, en el teléfono y sin internet.
 
 ```mermaid
 flowchart LR
     A["Cámara o foto"] --> B["Buscar monedas"]
-    B --> C["Leer el relieve"]
+    B --> C["Leer el relieve y comprobar puntos"]
     C --> D{"¿Segura?"}
     D -->|Sí| E["Sumar"]
     D -->|Dudosa| F["Elegir entre 3 y aprender"]

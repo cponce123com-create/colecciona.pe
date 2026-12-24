@@ -16,7 +16,7 @@ class CoinVisionTest {
         val header = "P5\n260 260\n255\n".length
         return GrayImage(260, 260, bytes.copyOfRange(header, bytes.size))
     }
-    private fun rank(image: GrayImage, circle: CoinCircle) = model.rank(ReliefDescriptor.field(image, circle.x, circle.y, circle.radius), includeSilver = false)
+    private fun rank(image: GrayImage, circle: CoinCircle) = model.rank(image, circle, includeSilver = false)
 
     @Test fun modelCoversTheWholeCatalog() = assertEquals(Catalog.coins.map { it.id }.toSet(), model.coinIds.toSet())
 
@@ -27,6 +27,8 @@ class CoinVisionTest {
             val ranking = rank(image, circle)
             assertEquals(id, ranking.first().coinId)
             assertEquals(CoinVerdict.SURE, CoinClassifier.verdict(ranking))
+            // Los puntos distintivos de la correcta deben superar con claridad a los de las parecidas.
+            assertTrue(ranking.first().points!!.hits >= 1.5 * ranking.drop(1).maxOf { it.points!!.hits })
         }
     }
 
@@ -63,20 +65,45 @@ class CoinVisionTest {
         val image = photo("luna_pizarro"); val circle = CircleFinder.find(image, minRadius = .28f, limit = 1).single()
         val field = ReliefDescriptor.field(image, circle.x, circle.y, circle.radius)
         val lesson = model.study(field, "con-07")!!
-        val taught = model.withLessons(listOf(lesson)).rank(field, false).first()
+        val taught = model.withLessons(listOf(lesson)).rank(image, circle, false).first()
         assertEquals("con-07", taught.coinId)
-        assertTrue(taught.similarity > model.rank(field, false).first().similarity)
+        assertTrue(taught.similarity > rank(image, circle).first().similarity)
         assertNull(model.study(field, "no-existe"))
     }
 
-    @Test fun verdictNeedsScoreAndMargin() {
-        fun verdict(a: Float, b: Float, id: String = "rop-01") = CoinClassifier.verdict(listOf(CoinCandidate(id, a), CoinCandidate("rop-02", b)))
-        assertEquals(CoinVerdict.SURE, verdict(.8f, .5f))
-        assertEquals(CoinVerdict.DOUBTFUL, verdict(.8f, .78f))
-        assertEquals(CoinVerdict.DOUBTFUL, verdict(.6f, .2f))
-        assertEquals(CoinVerdict.UNKNOWN, verdict(.4f, .1f))
-        assertEquals(CoinVerdict.SHIELD, verdict(.8f, .5f, CoinClassifier.SHIELD))
+    private fun ranking(vararg evidence: Pair<String, Float>) = CoinClassifier.withCertainty(evidence.map { (id, value) -> CoinCandidate(id, .5f, value) })
+
+    @Test fun verdictNeedsCertaintyOverRivalsAndOverNothing() {
+        assertEquals(CoinVerdict.SURE, CoinClassifier.verdict(ranking("rop-01" to 5f, "rop-02" to -2f)))
+        assertEquals(CoinVerdict.DOUBTFUL, CoinClassifier.verdict(ranking("rop-01" to 5f, "rop-02" to 4.5f)))
+        assertEquals(CoinVerdict.DOUBTFUL, CoinClassifier.verdict(ranking("rop-01" to .5f, "rop-02" to -4f)))
+        assertEquals(CoinVerdict.UNKNOWN, CoinClassifier.verdict(ranking("rop-01" to -4f, "rop-02" to -5f)))
+        assertEquals(CoinVerdict.SHIELD, CoinClassifier.verdict(ranking(CoinClassifier.SHIELD to 5f, "rop-02" to -2f)))
         assertEquals(CoinVerdict.UNKNOWN, CoinClassifier.verdict(emptyList()))
+    }
+
+    @Test fun severalFramesTurnAPossibleIntoCertainty() {
+        val frame = ranking("rop-01" to 1.8f, "rop-02" to -1f)
+        assertEquals(CoinVerdict.DOUBTFUL, CoinClassifier.verdict(frame))
+        val joined = EvidenceAccumulator(); var result = emptyList<CoinCandidate>()
+        repeat(4) { result = joined.add(frame) }
+        assertEquals("rop-01", result.first().coinId)
+        assertEquals(CoinVerdict.SURE, CoinClassifier.verdict(result, CoinClassifier.SURE_LIVE))
+    }
+
+    @Test fun framesOfAnUnknownCoinNeverAddUp() {
+        val joined = EvidenceAccumulator(); var result = emptyList<CoinCandidate>()
+        repeat(20) { turn -> result = joined.add(ranking("rop-0${turn % 3 + 1}" to -.5f, "rop-09" to -2f)) }
+        assertNotEquals(CoinVerdict.SURE, CoinClassifier.verdict(result, CoinClassifier.SURE_LIVE))
+    }
+
+    @Test fun changingTheCoinStartsAgain() {
+        val joined = EvidenceAccumulator()
+        repeat(8) { joined.add(ranking("rop-01" to 5f, "rop-02" to -2f)) }
+        assertEquals("rop-02", joined.add(ranking("rop-02" to 5f, "rop-01" to -2f)).first().coinId)
+        assertEquals(1, joined.count)
+        joined.add(null); joined.add(null)
+        assertEquals(0, joined.count)
     }
 
     @Test fun liveCounterCountsEachPieceOnce() {

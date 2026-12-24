@@ -8,8 +8,10 @@ El comparador anterior reducía la moneda a 16×16 píxeles y comparaba brillos.
 
 1. `CircleFinder` busca bordes circulares. En una foto admite hasta 60 y aprovecha que las monedas de un mismo valor miden igual.
 2. `ReliefDescriptor` describe la dirección de los contornos y prueba 60 giros con ajuste fino.
-3. `CoinClassifier` compara con el modelo de `coin_model.bin` y responde *segura*, *dudosa*, *cara del escudo* o *no reconocida*.
-4. Lo que el usuario confirma a mano se guarda como ejemplo y acerca ese diseño a sus monedas reales (hasta cinco fotos por diseño).
+3. `CoinClassifier` compara con el modelo de `coin_model.bin` y elige las seis más parecidas.
+4. `PointMap` comprueba los 64 puntos distintivos de cada una y calcula la certeza: *segura*, *dudosa*, *cara del escudo* o *no reconocida*.
+5. En vivo, `EvidenceAccumulator` junta varias tomas antes de decidir. Los puntos que coinciden se dibujan sobre la moneda.
+6. Lo que el usuario confirma a mano se guarda como ejemplo y acerca ese diseño a sus monedas reales (hasta cinco fotos por diseño).
 
 Todo ocurre en el teléfono y sin internet. Los resultados y el entrenamiento están en [`experiments/reconocedor`](../experiments/reconocedor/README.md).
 
