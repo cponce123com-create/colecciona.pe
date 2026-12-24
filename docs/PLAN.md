@@ -67,3 +67,7 @@ El reconocimiento en vivo compara cada referencia en ambos sentidos con varios g
 ## Cámara: similitud y controles
 
 El escáner muestra sugerencias sin porcentajes de confianza calibrados. No captura automáticamente; el usuario decide cuándo revisar candidatas y debe confirmar antes de registrar. La cámara ofrece zoom 1×/2× si el dispositivo lo permite y enfoque al centro bajo petición. El zoom digital no sustituye la capacidad de enfoque cercano de cada cámara. Se requieren pruebas en dispositivos reales.
+
+## Reconocimiento por relieve
+
+Reemplaza al detector genérico de ML Kit y a la comparación de 16×16 descritos en los avances anteriores. Detecta varias monedas por foto, identifica el diseño por sus contornos, reconoce la cara del escudo y ofrece conteo rápido con voz. «Sumar sola» es opcional y viene apagado. Falta medirlo con monedas reales en teléfonos; ver `AUDITORIA_ESCANER.md`.
