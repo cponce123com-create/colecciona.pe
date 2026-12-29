@@ -195,14 +195,18 @@ object Catalog {
         "pla-04" -> "Celebra los 200 años del Diario Oficial El Peruano. El reverso representa un linotipo y una tableta digital, alusivos a la evolución del diario."
         "pla-05" -> "Conmemora los 200 años de la fundación republicana del Colegio Nacional de Ciencias del Cusco; el reverso muestra la fachada y el escudo del colegio."
         "pla-06" -> "Celebra los 200 años de relaciones diplomáticas entre Perú y Estados Unidos. El reverso muestra Machu Picchu y la Torre de la Libertad de Miami."
-        else -> descriptionBySeries(coin)
-    }
-    private fun descriptionBySeries(coin: Coin): String = when (coin.id.substringBefore('-')) {
-        "rec" -> "Esta moneda de curso legal destaca ${coin.name.lowercase()}, uno de los recursos naturales del Perú."
-        "fau" -> "Esta moneda de la serie Fauna Silvestre Amenazada promueve la conservación de ${coin.name.lowercase()} y de su entorno natural."
-        "con" -> "La moneda recuerda a ${coin.name}, personaje vinculado al proceso de la independencia del Perú."
-        "bic", "pla" -> "Moneda conmemorativa de plata alusiva a ${coin.name}. Emitida por el BCRP para el coleccionismo numismático."
-        "muj" -> "La moneda reconoce la participación de ${coin.name} en el proceso de la independencia del Perú."
-        else -> "La moneda presenta un ceramio alusivo a ${coin.name}, como parte de la difusión del patrimonio precolombino peruano."
+        "rec-01" -> "La quinua es un grano andino cultivado desde hace miles de años, sobre todo en el altiplano. Destaca por la calidad de sus proteínas."
+        "rec-02" -> "La anchoveta es un pez pequeño que vive en grandes cardúmenes en el mar frío del Perú. Sostiene una de las pesquerías más grandes del mundo."
+        "rec-03" -> "El cacao es un árbol originario de la Amazonía. De las semillas de su fruto se hace el chocolate."
+        "fau-01" -> "El oso andino es el único oso que vive en Sudamérica. Se le llama de anteojos por las manchas claras que rodean sus ojos."
+        "fau-02" -> "El cocodrilo de Tumbes vive en los manglares y ríos del extremo norte del Perú. Es el mismo cocodrilo americano que habita otras costas tropicales del continente."
+        "fau-03" -> "El cóndor andino es una de las aves voladoras más grandes del mundo: sus alas abiertas superan los tres metros. Se alimenta de animales muertos y así ayuda a limpiar su entorno."
+        "fau-04" -> "El tapir andino vive en los bosques de neblina y páramos del norte del Perú. Su pelaje grueso lo protege del frío de la montaña."
+        "fau-05" -> "La pava aliblanca vive únicamente en los bosques secos del noroeste del Perú. Se la creía extinta hasta que fue redescubierta en 1977."
+        "fau-06" -> "El jaguar es el felino más grande de América. En el Perú vive en los bosques de la Amazonía."
+        "fau-07" -> "El suri es un ave grande que no vuela, pero corre muy rápido. En el Perú habita las zonas altas del sur, en Puno, Moquegua y Tacna."
+        "fau-10" -> "La rana gigante del Titicaca pasa toda su vida en el agua. Respira sobre todo por la piel, llena de pliegues que le ayudan a tomar oxígeno."
+        "cer-05" -> "La cultura Recuay se desarrolló en la sierra de Áncash. Es conocida por su cerámica de arcilla blanca con figuras modeladas de personas y animales."
+        else -> "Moneda conmemorativa de plata alusiva a: ${coin.name}. Fue emitida por el BCRP para coleccionistas."
     }
 }
