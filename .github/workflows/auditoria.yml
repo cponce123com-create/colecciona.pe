@@ -1,0 +1,17 @@
+name: Auditoria
+on: { push: { branches: [auditoria] } }
+permissions: { contents: read }
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.14.1-sdk28-34 }
+      - run: |
+          for i in 1 2 3 4; do ./gradlew testDebugUnitTest --tests '*StoreShots*' && break; sleep 25; done
+          for f in app/build/tienda/*.jpg; do echo "TIENDA @@$(basename $f)"; base64 -w 3000 $f | sed 's/^/TIENDA /'; done
