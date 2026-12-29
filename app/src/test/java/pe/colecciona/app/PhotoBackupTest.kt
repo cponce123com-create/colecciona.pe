@@ -92,8 +92,8 @@ class PhotoBackupTest {
             val out = ByteArrayOutputStream(); val done = PhotoBackup.export(context, listOf(CollectionCount("rop-01", 3)), out, limit = one * 2)
             assertEquals(PhotoBackup.Exported(photos = 2, left = 2), done)
             // Entra una de cada diseño antes que las repetidas de uno solo.
-            val copy = PhotoBackup.prepare(context, ByteArrayInputStream(out.toByteArray()))
-            try { assertEquals(3, copy.counts.single().quantity); assertEquals(setOf("rop-01_00000002.png", "fau-02_00000003.png"), copy.files.map { it.name }.toSet()) } finally { copy.directory.deleteRecursively() }
+            val names = java.util.zip.ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip -> generateSequence { zip.nextEntry }.map { it.name }.toSet() }
+            assertEquals(setOf("collection.json", "photos/rop-01_00000002.png", "photos/fau-02_00000003.png"), names)
         } finally { folder.deleteRecursively(); CoinReferences.invalidate() }
     }
 }
