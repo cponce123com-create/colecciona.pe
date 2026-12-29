@@ -1,6 +1,12 @@
 package pe.colecciona.app
 
 import android.Manifest
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.compose.LocalActivity
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -11,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -36,18 +43,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FlashlightOff
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -61,10 +69,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -106,12 +116,24 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     val options = remember { ScanOptions(context) }
     var auto by remember { mutableStateOf(options.auto) }
     var voiceOn by remember { mutableStateOf(options.voice) }
+    // Luz fija en vez de flash: se ve el brillo antes de tomar la foto y se puede acomodar el celular.
+    var torch by remember { mutableStateOf(options.torch) }
+    val torchNow by rememberUpdatedState(torch)
+    var hasTorch by remember { mutableStateOf(false) }
     val silver = AppSettings.silver
     val records by dao.observeCounts().collectAsState(initial = emptyList())
     val owned = remember(records) { records.associate { it.coinId to it.quantity } }
 
-    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(allowed()) }
+    // Tras negarlo dos veces Android ya no muestra la pregunta: solo queda ir a los permisos de la app.
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        granted = yes; blocked = !yes && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+    }
+    // Al volver de los permisos del teléfono, la cámara se enciende sin tener que reabrir la app.
+    LifecycleResumeEffect(Unit) { granted = allowed(); onPauseOrDispose {} }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(captureMode) }
@@ -177,6 +199,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             var useCases: List<UseCase> = emptyList()
             var analysis: ImageAnalysis? = null
             var zoomObserver: Observer<ZoomState>? = null
+            var stateObserver: Observer<CameraState>? = null
             var camera: Camera? = null
             val disposed = AtomicBoolean(false)
             future.addListener({
@@ -185,7 +208,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val worker: UseCase = if (captureMode) {
                         val size = ResolutionStrategy(android.util.Size(2048, 1536), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
-                        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setFlashMode(ImageCapture.FLASH_MODE_OFF)
                             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build()).build().also { imageCapture = it }
                     } else {
                         var lastTime = 0L; var failures = 0; var samples = 0; var spent = 0L
@@ -237,6 +260,11 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                     camera = bound; boundCamera = bound
                     val observer = Observer<ZoomState> { state -> zoomRatio = state.zoomRatio; minZoom = state.minZoomRatio; maxZoom = state.maxZoomRatio }
                     zoomObserver = observer
+                    hasTorch = bound.cameraInfo.hasFlashUnit()
+                    // Android apaga la luz al salir de la app: se vuelve a encender cada vez que la cámara abre.
+                    val opened = Observer<CameraState> { state -> if (hasTorch && torchNow && state.type == CameraState.Type.OPEN) bound.cameraControl.enableTorch(true) }
+                    stateObserver = opened
+                    bound.cameraInfo.cameraState.observe(owner, opened)
                     bound.cameraInfo.zoomState.observe(owner, observer)
                 } catch (_: Exception) { error = "No se pudo iniciar la cámara. Prueba con una imagen de la galería." }
             }, main)
@@ -244,6 +272,7 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
                 disposed.set(true)
                 analysis?.clearAnalyzer()
                 zoomObserver?.let { camera?.cameraInfo?.zoomState?.removeObserver(it) }
+                stateObserver?.let { camera?.cameraInfo?.cameraState?.removeObserver(it) }
                 boundCamera = null; imageCapture = null
                 useCases.forEach { provider?.unbind(it) }
             }
@@ -284,8 +313,10 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (granted) AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             else Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Para reconocer tus monedas, la app necesita usar la cámara.", textAlign = TextAlign.Center, color = Tone.Alpaca)
-                MainButton("Permitir cámara", Modifier.padding(top = 20.dp)) { permission.launch(Manifest.permission.CAMERA) }
+                Text(if (blocked) "Android ya no deja pedir la cámara desde aquí. Actívala en los permisos de la app: Permisos, Cámara, Permitir." else "Para reconocer tus monedas, la app necesita usar la cámara. Las fotos no salen de tu teléfono.", textAlign = TextAlign.Center, color = Tone.Alpaca)
+                if (blocked) MainButton("Abrir permisos", Modifier.padding(top = 20.dp)) { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) } }
+                else MainButton("Permitir cámara", Modifier.padding(top = 20.dp)) { permission.launch(Manifest.permission.CAMERA) }
+                Text("También puedes elegir una foto de tu galería, con el botón de arriba.", Modifier.padding(top = 18.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
             }
             if (!captureMode && granted) Canvas(Modifier.fillMaxSize()) {
                 val r = minOf(size.width, size.height) * .35f; val middle = Offset(size.width / 2f, size.height / 2f)
@@ -305,27 +336,26 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
             }
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 RoundIcon(Icons.Default.Close, "Cerrar el escáner", size = 50.dp, color = Color.Black.copy(alpha = .5f), onClick = onClose)
-                Row(Modifier.background(Color.Black.copy(alpha = .5f), CircleShape).padding(4.dp)) {
-                    listOf(false to (CoinIcons.One to "Una por una"), true to (CoinIcons.Many to "Foto de varias")).forEach { (many, look) ->
-                        Box(Modifier.size(64.dp, 42.dp).press(CircleShape) { if (many != captureMode) onMode(many) }.background(if (many == captureMode) Tone.Corn else Color.Transparent).semantics { selected = many == captureMode }, contentAlignment = Alignment.Center) { Icon(look.first, look.second, tint = if (many == captureMode) Tone.Ink else Tone.Alpaca, modifier = Modifier.size(28.dp)) }
-                    }
-                }
+                ModeSwitch(captureMode, onMode)
                 RoundIcon(Icons.Outlined.PhotoLibrary, "Elegir una foto de la galería", size = 50.dp, glyph = 24.dp, color = Color.Black.copy(alpha = .5f), onClick = onGallery)
             }
-            if (granted) Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                @Composable fun tool(icon: ImageVector, text: String, on: Boolean, enabled: Boolean = true, action: () -> Unit) = RoundIcon(icon, text, size = 46.dp, glyph = 23.dp, color = if (on) Tone.Corn else Color.Black.copy(alpha = .5f), tint = if (on) Tone.Ink else Tone.Alpaca, enabled = enabled, onClick = action)
+            if (granted && hasTorch) ScanTool(if (torch) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff, "Linterna", torch, Modifier.align(Alignment.BottomStart).padding(12.dp), size = 58.dp) {
+                torch = !torch; options.torch = torch; boundCamera?.cameraControl?.enableTorch(torch)
+                message = if (torch) "Linterna encendida. Si la moneda brilla mucho, inclina un poco el celular." else "Linterna apagada."
+            }
+            if (granted) Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!captureMode) {
-                    tool(Icons.Default.Bolt, "Sumar sola", auto) { auto = !auto; options.auto = auto; counter.reset(); message = if (auto) "Suma sola: encendido. Solo pasa las monedas." else "Suma sola: apagado." }
-                    tool(if (voiceOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Decir el nombre", voiceOn) { voiceOn = !voiceOn; options.voice = voiceOn; message = if (voiceOn) "Voz encendida." else "Voz apagada." }
+                    ScanTool(CoinIcons.Stack, "Suma sola", auto) { auto = !auto; options.auto = auto; counter.reset(); message = if (auto) "Suma sola: encendido. Solo pasa las monedas." else "Suma sola: apagado." }
+                    ScanTool(if (voiceOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Voz", voiceOn) { voiceOn = !voiceOn; options.voice = voiceOn; message = if (voiceOn) "Voz encendida: dice el nombre de cada moneda." else "Voz apagada." }
                 }
-                tool(Icons.Default.ZoomIn, "Acercar", zoomRatio >= 1.5f, boundCamera != null && maxZoom >= 2f) { setZoom(if (zoomRatio >= 1.5f) 1f else 2f) }
-                tool(Icons.Default.CenterFocusWeak, "Enfocar", false, boundCamera != null) { focus() }
+                ScanTool(Icons.Default.ZoomIn, "Acercar", zoomRatio >= 1.5f, enabled = boundCamera != null && maxZoom >= 2f) { setZoom(if (zoomRatio >= 1.5f) 1f else 2f) }
+                ScanTool(Icons.Default.CenterFocusWeak, "Enfocar", false, enabled = boundCamera != null) { focus() }
             }
         }
         // Alto fijo: la cámara no cambia de tamaño mientras aparecen y desaparecen resultados.
         Column(Modifier.fillMaxWidth().background(Tone.Cloth).navigationBarsPadding().height((if (captureMode) 134.dp else 192.dp) * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).padding(horizontal = 24.dp, vertical = 14.dp)) {
             if (captureMode) {
-                Text(error ?: "Sepáralas un poco, con el dibujo hacia arriba, sobre una tela oscura.", style = MaterialTheme.typography.bodyMedium, color = if (error != null) Tone.Alert else Tone.Soft, maxLines = 2)
+                Text(error ?: if (torch && hasTorch) "Dibujo hacia arriba y sobre tela oscura. Si alguna brilla mucho, inclina un poco el celular." else "Sepáralas un poco, con el dibujo hacia arriba, sobre una tela oscura.", style = MaterialTheme.typography.bodyMedium, color = if (error != null) Tone.Alert else Tone.Soft, maxLines = 2)
                 Spacer(Modifier.weight(1f))
                 MainButton(if (capturing) "Tomando foto…" else "Tomar foto", Modifier.fillMaxWidth(), enabled = imageCapture != null && !capturing, icon = Icons.Default.CameraAlt) { shoot() }
                 return@Column
@@ -376,5 +406,31 @@ internal fun LiveResult(found: CoinScanner.Found?, quantity: Int, ready: Boolean
                 }
             }
         }
+    }
+}
+
+/** Elige entre contar una moneda o varias, mostrando monedas de verdad y su nombre. */
+@Composable
+internal fun ModeSwitch(many: Boolean, onMode: (Boolean) -> Unit) {
+    Row(Modifier.background(Color.Black.copy(alpha = .55f), CircleShape).padding(4.dp)) {
+        listOf(false to listOf("rop-01"), true to listOf("fau-03", "rop-06", "con-07")).forEach { (group, coins) ->
+            val on = group == many
+            Row(Modifier.height(44.dp).press(CircleShape) { if (!on) onMode(group) }.background(if (on) Tone.Corn else Color.Transparent).semantics { selected = on }.padding(start = 7.dp, end = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = (30 + 13 * (coins.size - 1)).dp, height = 30.dp)) {
+                    coins.indices.reversed().forEach { i -> CoinImage(coins[i], Modifier.offset(x = (13 * i).dp).size(30.dp).alpha(if (on) 1f else .75f), small = true, own = false, described = false) }
+                }
+                Text(if (group) "Varias" else "Una", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, fontSize = letter(15), color = if (on) Tone.Ink else Tone.Alpaca, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** Control sobre la cámara con su nombre debajo; encendido se pinta de maíz. */
+@Composable
+internal fun ScanTool(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, size: Dp = 46.dp, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        RoundIcon(icon, text, Modifier.semantics { selected = on }, size = size, glyph = size / 2, color = if (on) Tone.Corn else Color.Black.copy(alpha = .55f), tint = if (on) Tone.Ink else Tone.Alpaca, enabled = enabled, onClick = onClick)
+        // El botón ya dice su nombre: así el lector de pantalla no lo repite.
+        Text(text, Modifier.clearAndSetSemantics {}.padding(top = 3.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp), fontSize = letter(12), style = MaterialTheme.typography.labelSmall, color = Tone.Alpaca, maxLines = 1, softWrap = false)
     }
 }

@@ -52,6 +52,11 @@ class CatalogUpdatesTest {
         assertTrue(CatalogUpdates.refresh(context, true) { _, _ -> error("sin internet") } is CatalogUpdates.Result.NoConnection)
         assertEquals(before, Catalog.coins.map { it.id }); CatalogUpdates.load(context); assertEquals(before, Catalog.coins.map { it.id })
     }
+    @Test fun aListForANewerAppWaits() = runBlocking {
+        val image = ByteArray(8); val list = JSONObject(newer(image)).put("minApp", 1_000_000).toString()
+        assertTrue(CatalogUpdates.refresh(context, true) { name, _ -> if (name.endsWith(".json")) list.toByteArray() else image } is CatalogUpdates.Result.UpToDate)
+        assertNull(Catalog.find("cer-07"))
+    }
     @Test fun refusesStrangeFiles() {
         assertThrows(IllegalArgumentException::class.java) { CatalogUpdates.parse(newer(ByteArray(1)).replace("cer-07.webp", "../x.webp")) }
         assertThrows(IllegalArgumentException::class.java) { CatalogUpdates.parse(newer(ByteArray(1)).replace("https:", "http:")) }

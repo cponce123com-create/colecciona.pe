@@ -2,7 +2,7 @@
 
 ## Imágenes
 
-La lámina `bcrp_lamina_original.jpg` se obtuvo de la [publicación de la cuenta institucional del BCRP](https://x.com/bcrpoficial/status/781960431795666944), en el recurso local de 500 × 600 px. Cada moneda ocupa aproximadamente 100 × 100 px; el recorte mantiene la identificación visual, pero no equivale a una fotografía de alta resolución. Las coordenadas de las 26 imágenes se contrastaron con los nombres de la lámina; las imágenes están incorporadas offline. Las imágenes individuales añadidas posteriormente se documentan en los apartados siguientes.
+Las láminas originales están en `experiments/reconocedor/laminas` y solo se usan para preparar las imágenes y entrenar el escáner. La app lleva los recortes ya preparados.
 
 ## Corrección documental
 
@@ -101,7 +101,7 @@ La Revista Moneda 196 documenta especificaciones y emisión máxima por moneda d
 
 ## Imágenes que muestra la app
 
-`scripts/generate_coin_thumbnails.py` prepara `coin_thumbnails.zip` (dibujo) y `coin_obverses.zip` (escudo) a partir de las imágenes de `res/drawable-nodpi`: recorta la moneda, quita el fondo e iguala luz y tono. No cambia el dibujo. Los diseños sin foto de su otra cara usan un escudo sin año.
+`scripts/generate_coin_thumbnails.py` prepara `coin_thumbnails.zip` (dibujo) y `coin_obverses.zip` (escudo) a partir de las imágenes de `experiments/reconocedor/laminas`: recorta la moneda, quita el fondo e iguala luz y tono. No cambia el dibujo. Los diseños sin foto de su otra cara usan un escudo sin año.
 
 Las hojas de «Compartir mi álbum» usan las fotos del usuario cuando salieron nítidas y, si no, estas imágenes de referencia. Quien publique la app debe tener resuelto el permiso de uso de esas imágenes.
 

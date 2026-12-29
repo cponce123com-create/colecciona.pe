@@ -3,7 +3,7 @@
 
 Uso (Linux o macOS con gcc):  pip install -r requirements.txt && python entrenar.py
 Al agregar una moneda al catálogo hay que volver a ejecutarlo: el modelo guarda la lista de diseños.
-Las fotos reales de eval/ solo se usan para comprobar, nunca para entrenar.
+Las fotos reales solo se usan para comprobar, nunca para entrenar.
 """
 import ctypes, glob, os, struct, subprocess, sys, tempfile
 from multiprocessing import Pool
@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 AQUI=Path(__file__).resolve().parent; RAIZ=AQUI.parents[1]
-R=str(RAIZ/'app/src/main/res/drawable-nodpi')+'/'
+R=str(RAIZ/'experiments/reconocedor/laminas')+'/'
 SALIDA=RAIZ/'app/src/main/assets/coin_model.bin'
 
 def compilar(nombre='relieve'):
@@ -56,7 +56,7 @@ def cat():
     return r,o
 
 # --- Simulador de foto real: luz lateral, giro, rayones, brillo, desenfoque y ruido -----
-def real(): return {'con-07':cv2.imread(str(RAIZ/'eval')+'/con-07/luna-pizarro-captura-usuario-01.png',0)[4:404,6:402],'fau-07':cv2.imread(str(RAIZ/'eval')+'/fau-07/suri-captura-usuario-01.png',0)[4:404,2:402]}
+def real(): return {'con-07':cv2.imread(str(RAIZ/'experiments/reconocedor/comprobacion/con-07.png'),0)[4:404,6:402],'fau-07':cv2.imread(str(RAIZ/'experiments/reconocedor/comprobacion/fau-07.png'),0)[4:404,2:402]}
 def sim(ref,rng,hard=1.,rot=None,geo=True):
     S=240; g=cv2.resize(ref,(S,S),interpolation=cv2.INTER_AREA).astype(np.float32)
     h=cv2.GaussianBlur(g,(0,0),rng.uniform(1.,2.2)); a=rng.uniform(0,2*np.pi)

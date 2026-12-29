@@ -32,6 +32,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -64,7 +67,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pe.colecciona.app.ui.theme.Tone
@@ -184,5 +189,9 @@ internal fun BoxScope.Badge(count: Int) {
     }
 }
 
+/** Contenido de una pantalla: en tabletas se queda al centro en vez de estirarse. */
+internal fun Modifier.page(): Modifier = fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp).fillMaxWidth()
+
+/** Tamaño de letra que crece con la del teléfono, pero solo hasta [most] veces: para sitios donde no cabe más. */
 @Composable
-internal fun Fill(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) = Box(modifier.fillMaxSize(), content = content)
+internal fun letter(base: Int, most: Float = 1.15f): TextUnit { val scale = LocalDensity.current.fontScale; return (base * scale.coerceAtMost(most) / scale).sp }

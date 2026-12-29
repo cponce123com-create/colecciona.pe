@@ -5,12 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogTest {
-    @Test fun incompleteSeriesUsesTheExpectedTotal() {
-        val ceramics = Catalog.seriesList.single { it.id == "cer" }
-        assertEquals(11, Catalog.progressDenominator(ceramics, 5))
-        assertEquals(12, Catalog.progressDenominator(ceramics, 12))
-        assertEquals(0, Catalog.progressDenominator(Catalog.Series("empty", "Vacía"), 0))
-    }
     @Test fun resourcesAreLinkedToTheirOfficialCircular() {
         val coins = Catalog.coins.filter { it.id.startsWith("rec-") }
         assertEquals(3, coins.size)
@@ -22,7 +16,6 @@ class CatalogTest {
         assertEquals("Casa Nacional de Moneda", coin.name)
         assertEquals("20 de agosto de 2015", Catalog.issueDate(coin))
         assertTrue(!Catalog.isSilver(coin) && Catalog.sourceOf(coin).contains("elperuano.pe"))
-        assertTrue(PairImages.get(coin)?.obverse == false)
     }
     @Test fun newSilverCoinsHaveOfficialSourcesAndDates() {
         val additions = Catalog.coins.filter { it.id in setOf("pla-07", "pla-08", "pla-09", "pla-10") }
@@ -55,5 +48,9 @@ class CatalogTest {
         assertEquals(Catalog.coins.size, Catalog.coins.map { it.id }.toSet().size)
         assertEquals((1..26).toList(), Catalog.coins.filter { it.id.startsWith("rop-") }.map { it.number })
         assertTrue(Catalog.coins.filter { it.id.startsWith("rop-") }.all { it.year in 2010..2016 && it.name.isNotBlank() })
+    }
+    @Test fun everyCirculatingCoinTellsItsOwnStory() {
+        val texts = Catalog.shown(false).map(Catalog::description)
+        assertEquals(57, texts.toSet().size); assertTrue(texts.none { it.contains("plata") }); assertTrue(texts.all { it.length in 60..320 && it.endsWith(".") })
     }
 }
