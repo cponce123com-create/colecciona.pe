@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "series": [],
+  "coins": [
+    {
+      "id": "cer-06",
+      "name": "Cultura Lima",
+      "region": "Lima",
+      "year": 2026,
+      "number": 6,
+      "date": "10 de diciembre de 2026",
+      "description": "Muestra una botella de doble pico y asa puente de la cultura Lima, que floreció en la costa central entre los años 100 y 650 d. C. Su cuerpo achatado lleva serpientes y cabezas de animales entrelazadas. La pieza original se guarda en el Museo Nacional de Arqueología, Antropología e Historia del Perú.",
+      "source": "https://busquedas.elperuano.pe/dispositivo/NL/2582096-1",
+      "specs": {
+        "category": "conmemorativa", "face_value": "S/ 1,00", "material": "Alpaca", "diameter_mm": 25.5, "weight_g": 7.32,
+        "edge": "Estriado", "mintage": 10000000, "mint_year": 2026, "circulation_date": "10 de diciembre de 2026",
+        "source": "https://gestion.pe/economia/bcrp-pone-en-circulacion-la-sexta-moneda-de-la-serie-numismatica-ceramica-precolombina-peruana-noticia/"
+      }
+    }
+  ]
+}
