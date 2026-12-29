@@ -176,7 +176,7 @@ private fun Slot(coin: Coin, quantity: Int, index: Int, batch: Int, born: Long, 
     LaunchedEffect(place) { if (place.value < 1f) { delay(index * 38L); place.animateTo(1f, tween(460, easing = land)) } }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val spoken = "${coin.name}, " + if (quantity > 0) "tienes $quantity" else "te falta"
-    Column(Modifier.press(RoundedCornerShape(24.dp)) { onOpen(bounds) }.clearAndSetSemantics { contentDescription = spoken; onClick { onOpen(bounds); true } }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.press(RoundedCornerShape(24.dp, 24.dp, 4.dp, 4.dp)) { onOpen(bounds) }.clearAndSetSemantics { contentDescription = spoken; onClick { onOpen(bounds); true } }, horizontalAlignment = Alignment.CenterHorizontally) {
         Hollow(Modifier.fillMaxWidth().aspectRatio(1f).onGloballyPositioned { bounds = it.boundsInRoot() }) {
             CoinImage(coin.id, Modifier.padding(5.dp).fillMaxSize().graphicsLayer {
                 val p = place.value; val left = 1 - p
