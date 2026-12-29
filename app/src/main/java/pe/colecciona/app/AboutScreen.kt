@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -88,11 +89,12 @@ internal fun AboutScreen(onBack: () -> Unit) {
 @Composable
 internal fun WelcomeScreen(onScan: () -> Unit, onAlbum: () -> Unit, onRestore: () -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
+    val short = LocalConfiguration.current.screenHeightDp < 700
     Cloth(Modifier.fillMaxSize()) {
         Column(Modifier.page().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                    Row(horizontalArrangement = Arrangement.spacedBy((-34).dp)) { listOf("fau-03", "rop-06", "muj-03").forEach { CoinImage(it, Modifier.size(128.dp), own = false, described = false) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy((-34).dp)) { listOf("fau-03", "rop-06", "muj-03").forEach { CoinImage(it, Modifier.size(if (short) 92.dp else 128.dp), own = false, described = false) } }
                 }
                 Text("Tus monedas del Perú, en un álbum", Modifier.fillMaxWidth().padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                 Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {

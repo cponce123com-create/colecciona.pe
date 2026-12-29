@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -429,6 +430,7 @@ internal fun ModeSwitch(many: Boolean, onMode: (Boolean) -> Unit) {
 internal fun ScanTool(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, size: Dp = 46.dp, enabled: Boolean = true, onClick: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         RoundIcon(icon, text, Modifier.semantics { selected = on }, size = size, glyph = size / 2, color = if (on) Tone.Corn else Color.Black.copy(alpha = .55f), tint = if (on) Tone.Ink else Tone.Alpaca, enabled = enabled, onClick = onClick)
-        Text(text, Modifier.padding(top = 3.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp), fontSize = letter(12), style = MaterialTheme.typography.labelSmall, color = Tone.Alpaca, maxLines = 1, softWrap = false)
+        // El botón ya dice su nombre: así el lector de pantalla no lo repite.
+        Text(text, Modifier.clearAndSetSemantics {}.padding(top = 3.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp), fontSize = letter(12), style = MaterialTheme.typography.labelSmall, color = Tone.Alpaca, maxLines = 1, softWrap = false)
     }
 }
