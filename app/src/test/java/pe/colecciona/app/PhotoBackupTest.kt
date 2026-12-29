@@ -83,4 +83,17 @@ class PhotoBackupTest {
             assertEquals(listOf("rop-01", "rop-02"), folder.listFiles()!!.map { it.name.substringBefore('_') }.sorted())
         } finally { folder.deleteRecursively(); CoinReferences.invalidate(); db.close() }
     }
+    @Test fun tooManyPhotosNeverBlockTheCopy() {
+        val folder = File(context.filesDir, "coin-references").apply { deleteRecursively(); mkdirs() }
+        val picture = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        listOf("rop-01", "rop-01", "rop-01", "fau-02").forEachIndexed { i, id -> File(folder, "${id}_0000000$i.png").apply { outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; setLastModified(1_000_000L * (i + 1)) } }
+        CoinReferences.invalidate(); val one = folder.listFiles()!!.first().length()
+        try {
+            val out = ByteArrayOutputStream(); val done = PhotoBackup.export(context, listOf(CollectionCount("rop-01", 3)), out, limit = one * 2)
+            assertEquals(PhotoBackup.Exported(photos = 2, left = 2), done)
+            // Entra una de cada diseño antes que las repetidas de uno solo.
+            val copy = PhotoBackup.prepare(context, ByteArrayInputStream(out.toByteArray()))
+            try { assertEquals(3, copy.counts.single().quantity); assertEquals(setOf("rop-01_00000002.png", "fau-02_00000003.png"), copy.files.map { it.name }.toSet()) } finally { copy.directory.deleteRecursively() }
+        } finally { folder.deleteRecursively(); CoinReferences.invalidate() }
+    }
 }

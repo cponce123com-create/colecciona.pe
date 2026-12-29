@@ -12,23 +12,15 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
-        versionName = "0.3.0"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     signingConfigs {
-        // Firma fija de las versiones de prueba; sin ella se usa la llave local de siempre.
-        getByName("debug") {
-            val keystore = providers.environmentVariable("COLECCIONA_DEBUG_KEYSTORE").orNull
-            if (keystore != null) {
-                storeFile = file(keystore); storeType = "pkcs12"; keyAlias = "colecciona"
-                storePassword = providers.environmentVariable("COLECCIONA_DEBUG_PASSWORD").orNull; keyPassword = storePassword
-            }
-        }
         create("releaseEnv") {
             val keystore = providers.environmentVariable("COLECCIONA_KEYSTORE").orNull
-            if (keystore != null) storeFile = file(keystore)
+            if (keystore != null) { storeFile = file(keystore); storeType = "pkcs12" }
             storePassword = providers.environmentVariable("COLECCIONA_STORE_PASSWORD").orNull
             keyAlias = providers.environmentVariable("COLECCIONA_KEY_ALIAS").orNull
             keyPassword = providers.environmentVariable("COLECCIONA_KEY_PASSWORD").orNull
@@ -60,6 +52,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("androidx.documentfile:documentfile:1.1.0")
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("androidx.room:room-runtime:2.8.3")
     implementation("androidx.room:room-ktx:2.8.3")
     ksp("androidx.room:room-compiler:2.8.3")

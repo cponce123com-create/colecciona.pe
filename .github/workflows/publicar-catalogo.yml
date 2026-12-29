@@ -1,0 +1,22 @@
+name: Publicar catálogo
+# Envía las monedas nuevas a los teléfonos. Se lanza a mano: nada llega a los usuarios por error.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar y publicar
+        run: |
+          git fetch origin catalogo
+          git worktree add ../canal origin/catalogo
+          python3 scripts/revisar_catalogo.py app/src/main/assets/novedades ../canal/novedades
+          rm -rf ../canal/novedades && cp -r app/src/main/assets/novedades ../canal/novedades
+          cd ../canal
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -m "Catálogo desde ${GITHUB_SHA::7}" && git push origin HEAD:catalogo

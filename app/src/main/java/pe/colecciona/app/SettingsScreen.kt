@@ -129,7 +129,7 @@ internal sealed interface Restore {
 }
 
 @Composable
-internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, onBack: () -> Unit, onShare: () -> Unit, onPhotos: () -> Unit, onMessage: (String) -> Unit) {
+internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, onBack: () -> Unit, onShare: () -> Unit, onPhotos: () -> Unit, onAbout: () -> Unit, onMessage: (String) -> Unit) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     var restore by remember { mutableStateOf<Restore?>(null) }
     var restoring by remember { mutableStateOf(false) }
@@ -150,7 +150,7 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
     val revision by CoinReferences.revision.collectAsState()
     val photos by produceState(0, revision) { value = withContext(Dispatchers.IO) { CoinReferences.files(context).size } }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.page().statusBarsPadding()) {
         Heading("Ajustes", onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 32.dp)) {
             SwitchRow("Monedas de plata", AppSettings.silver, when {
@@ -176,6 +176,7 @@ internal fun SettingsScreen(dao: CollectionDao, records: List<CollectionCount>, 
                 Tile(Icons.Outlined.PhotoLibrary, "Mis fotos ($photos)", Modifier.weight(1f), onPhotos)
             }
             Text("Tu colección vive en este teléfono. Si tienes activada la copia de Google de Android, tus cantidades también van ahí, sin las fotos. Antes de cambiar de teléfono o reinstalar, toca Guardar.", Modifier.padding(top = 18.dp), style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
+            TextButton(onAbout, Modifier.padding(top = 6.dp)) { Text("Acerca de la app y privacidad") }
         }
     }
     restore?.let { copy ->
@@ -203,8 +204,8 @@ internal fun rememberSaveCopy(records: List<CollectionCount>, onMessage: (String
         if (uri != null) scope.launch {
             try {
                 val snapshot = latest; val total = snapshot.sumOf { it.quantity }
-                val photos = withContext(Dispatchers.IO) { PhotoBackup.export(context, snapshot, context.contentResolver.openOutputStream(uri) ?: error("archivo")) }
-                AppSettings.copied(total); onMessage("Copia guardada: $total monedas y $photos fotos.")
+                val saved = withContext(Dispatchers.IO) { PhotoBackup.export(context, snapshot, context.contentResolver.openOutputStream(uri) ?: error("archivo")) }
+                AppSettings.copied(total); onMessage("Copia guardada: $total monedas y ${saved.photos} fotos." + if (saved.left > 0) " Quedaron fuera ${saved.left} de las más antiguas." else "")
             } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { onMessage("No se pudo guardar la copia. Revisa el espacio libre.") }
         }
     }

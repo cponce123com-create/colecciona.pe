@@ -1,6 +1,12 @@
 package pe.colecciona.app
 
 import android.Manifest
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.compose.LocalActivity
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -44,7 +50,6 @@ import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -70,7 +75,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
@@ -119,8 +123,16 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
     val records by dao.observeCounts().collectAsState(initial = emptyList())
     val owned = remember(records) { records.associate { it.coinId to it.quantity } }
 
-    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(allowed()) }
+    // Tras negarlo dos veces Android ya no muestra la pregunta: solo queda ir a los permisos de la app.
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        granted = yes; blocked = !yes && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+    }
+    // Al volver de los permisos del teléfono, la cámara se enciende sin tener que reabrir la app.
+    LifecycleResumeEffect(Unit) { granted = allowed(); onPauseOrDispose {} }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(captureMode) }
@@ -300,8 +312,10 @@ internal fun LiveCoinScanner(dao: CollectionDao, captureMode: Boolean, onClose: 
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (granted) AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             else Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Para reconocer tus monedas, la app necesita usar la cámara.", textAlign = TextAlign.Center, color = Tone.Alpaca)
-                MainButton("Permitir cámara", Modifier.padding(top = 20.dp)) { permission.launch(Manifest.permission.CAMERA) }
+                Text(if (blocked) "Android ya no deja pedir la cámara desde aquí. Actívala en los permisos de la app: Permisos, Cámara, Permitir." else "Para reconocer tus monedas, la app necesita usar la cámara. Las fotos no salen de tu teléfono.", textAlign = TextAlign.Center, color = Tone.Alpaca)
+                if (blocked) MainButton("Abrir permisos", Modifier.padding(top = 20.dp)) { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) } }
+                else MainButton("Permitir cámara", Modifier.padding(top = 20.dp)) { permission.launch(Manifest.permission.CAMERA) }
+                Text("También puedes elegir una foto de tu galería, con el botón de arriba.", Modifier.padding(top = 18.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = Tone.Soft)
             }
             if (!captureMode && granted) Canvas(Modifier.fillMaxSize()) {
                 val r = minOf(size.width, size.height) * .35f; val middle = Offset(size.width / 2f, size.height / 2f)
@@ -394,10 +408,6 @@ internal fun LiveResult(found: CoinScanner.Found?, quantity: Int, ready: Boolean
     }
 }
 
-/** Letra de los controles sobre la cámara: crece con la del teléfono, pero solo hasta donde cabe. */
-@Composable
-private fun toolLetter(base: Int) = (base * LocalDensity.current.fontScale.coerceAtMost(1.15f) / LocalDensity.current.fontScale).sp
-
 /** Elige entre contar una moneda o varias, mostrando monedas de verdad y su nombre. */
 @Composable
 internal fun ModeSwitch(many: Boolean, onMode: (Boolean) -> Unit) {
@@ -408,7 +418,7 @@ internal fun ModeSwitch(many: Boolean, onMode: (Boolean) -> Unit) {
                 Box(Modifier.size(width = (30 + 13 * (coins.size - 1)).dp, height = 30.dp)) {
                     coins.indices.reversed().forEach { i -> CoinImage(coins[i], Modifier.offset(x = (13 * i).dp).size(30.dp).alpha(if (on) 1f else .75f), small = true, own = false, described = false) }
                 }
-                Text(if (group) "Varias" else "Una", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, fontSize = toolLetter(15), color = if (on) Tone.Ink else Tone.Alpaca, maxLines = 1, softWrap = false)
+                Text(if (group) "Varias" else "Una", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, fontSize = letter(15), color = if (on) Tone.Ink else Tone.Alpaca, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -419,6 +429,6 @@ internal fun ModeSwitch(many: Boolean, onMode: (Boolean) -> Unit) {
 internal fun ScanTool(icon: ImageVector, text: String, on: Boolean, modifier: Modifier = Modifier, size: Dp = 46.dp, enabled: Boolean = true, onClick: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         RoundIcon(icon, text, Modifier.semantics { selected = on }, size = size, glyph = size / 2, color = if (on) Tone.Corn else Color.Black.copy(alpha = .55f), tint = if (on) Tone.Ink else Tone.Alpaca, enabled = enabled, onClick = onClick)
-        Text(text, Modifier.padding(top = 3.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp), fontSize = toolLetter(12), style = MaterialTheme.typography.labelSmall, color = Tone.Alpaca, maxLines = 1, softWrap = false)
+        Text(text, Modifier.padding(top = 3.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp), fontSize = letter(12), style = MaterialTheme.typography.labelSmall, color = Tone.Alpaca, maxLines = 1, softWrap = false)
     }
 }

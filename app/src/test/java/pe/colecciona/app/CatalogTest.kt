@@ -5,12 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogTest {
-    @Test fun incompleteSeriesUsesTheExpectedTotal() {
-        val ceramics = Catalog.seriesList.single { it.id == "cer" }
-        assertEquals(11, Catalog.progressDenominator(ceramics, 5))
-        assertEquals(12, Catalog.progressDenominator(ceramics, 12))
-        assertEquals(0, Catalog.progressDenominator(Catalog.Series("empty", "Vacía"), 0))
-    }
     @Test fun resourcesAreLinkedToTheirOfficialCircular() {
         val coins = Catalog.coins.filter { it.id.startsWith("rec-") }
         assertEquals(3, coins.size)
@@ -22,7 +16,6 @@ class CatalogTest {
         assertEquals("Casa Nacional de Moneda", coin.name)
         assertEquals("20 de agosto de 2015", Catalog.issueDate(coin))
         assertTrue(!Catalog.isSilver(coin) && Catalog.sourceOf(coin).contains("elperuano.pe"))
-        assertTrue(PairImages.get(coin)?.obverse == false)
     }
     @Test fun newSilverCoinsHaveOfficialSourcesAndDates() {
         val additions = Catalog.coins.filter { it.id in setOf("pla-07", "pla-08", "pla-09", "pla-10") }

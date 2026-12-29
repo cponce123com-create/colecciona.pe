@@ -12,7 +12,7 @@ Un álbum digital para descubrir, organizar y conservar la memoria numismática 
 ![Interfaz](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 ![Datos](https://img.shields.io/badge/Colecci%C3%B3n-local%20%2F%20offline-24543C?style=for-the-badge)
 
-[Funcionalidades](#funcionalidades) · [Catálogo](#catalogo) · [Escáner](#escaner) · [Arquitectura](#arquitectura) · [Instalación](#instalacion) · [Hoja de ruta](#hoja-de-ruta)
+[Funcionalidades](#funcionalidades) · [Catálogo](#catalogo) · [Escáner](#escaner) · [Arquitectura](#arquitectura) · [Instalación](#instalacion) · [Privacidad](docs/PRIVACIDAD.md)
 </div>
 
 ---
@@ -21,7 +21,7 @@ Un álbum digital para descubrir, organizar y conservar la memoria numismática 
 
 Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Permite consultar el catálogo, registrar ejemplares y seguir el avance de cada serie, incluso sin conexión. El proyecto está pensado para crecer hacia otras colecciones peruanas.
 
-> **Estado actual:** aplicación en desarrollo. El catálogo no cubre todas las emisiones del Perú y el escáner está en prueba. Las funciones y fuentes se presentan según lo que está implementado en esta rama.
+> **App independiente.** No pertenece al Banco Central de Reserva del Perú ni a ninguna entidad del Estado. El catálogo cubre las series de colección de un sol y monedas conmemorativas de plata, no todas las emisiones del Perú.
 
 <a id="funcionalidades"></a>
 ## ✦ Lo que puedes hacer
@@ -31,7 +31,7 @@ Colecciona.pe reúne fichas de monedas peruanas en una aplicación Android. Perm
 | **Álbum** | Explorar monedas agrupadas por serie, buscar y filtrar | Disponible |
 | **Colección** | Registrar cantidades, consultar faltantes y repetidas | Disponible en el dispositivo |
 | **Fichas** | Ver imágenes disponibles, historia, datos técnicos y enlaces a fuentes | Disponible; algunos datos están por verificar |
-| **Escáner** | Contar monedas una por una o varias en una foto | En prueba |
+| **Escáner** | Contar monedas una por una o varias en una foto, con linterna | Disponible |
 | **Tus fotos** | Se enderezan y se igualan de luz solas; si una salió borrosa se usa la del catálogo | Disponible |
 | **Monedas de plata** | No circulan, así que vienen ocultas; se activan en Ajustes | Disponible |
 | **Totales** | Diseños, cantidad de monedas y peso total de la colección | Disponible |
@@ -84,7 +84,7 @@ flowchart LR
 - **Aprende de tus monedas:** cuando eliges una opción dudosa, guarda esa foto como ejemplo.
 - **Privacidad:** el permiso `INTERNET` solo se usa para bajar el catálogo de monedas nuevas; no se envía ningún dato del usuario y se puede apagar en Ajustes.
 
-El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda usar una tela oscura y luz de costado. Las mediciones actuales son sobre fotos simuladas y dos reales: consulta [`docs/AUDITORIA_ESCANER.md`](docs/AUDITORIA_ESCANER.md) y [`experiments/reconocedor`](experiments/reconocedor/README.md). No verifica autenticidad.
+El dibujo debe estar hacia arriba; la cara del escudo es igual en todas. Ayuda usar una tela oscura y luz de costado. Las mediciones están en [`experiments/reconocedor`](experiments/reconocedor/README.md). No verifica autenticidad.
 
 ## ▣ Tu colección y tus respaldos
 
@@ -138,9 +138,9 @@ app/
 ├── src/main/res/                    # Recursos visuales y Android
 ├── src/test/                        # Pruebas unitarias
 └── schemas/                         # Directorio de esquemas Room
-docs/                                # Fuentes, catálogo, auditoría y plan
-experiments/                         # Herramientas locales de evaluación
-eval/                                # Estructura para fotografías de prueba
+docs/                                # Fuentes, catálogo y privacidad
+experiments/reconocedor/             # Entrenamiento del escáner y sus láminas
+scripts/                             # Imágenes del catálogo y revisión de novedades
 ```
 
 <a id="instalacion"></a>
@@ -160,64 +160,27 @@ cd colecciona.pe
 ./gradlew assembleDebug
 ```
 
-El APK de depuración se genera en `app/build/outputs/apk/debug/`. Una versión debug está destinada a pruebas; una versión release requiere revisar la firma, R8, los recursos y las licencias antes de distribuirla.
+### Firma y versiones
 
-### Firma de una versión release
+GitHub Actions compila cada cambio y deja dos archivos: `Colecciona-pe` (APK para instalar) y, en `main`, `Colecciona-pe-PlayStore` (AAB para Play Console). Los dos se firman con el secreto `CLAVE_APP`, que contiene `contraseña:almacén PKCS12 en base64` (alias `colecciona`). Sin él se usa una llave pasajera y ese APK no podrá actualizar a otro. **La clave no se puede recuperar si se pierde.**
 
-El `versionCode` se puede proporcionar con `-PversionCode=NUMERO`. La firma release usa las variables de entorno `COLECCIONA_KEYSTORE` (ruta al almacén), `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`. No incluyas el almacén ni contraseñas en el repositorio. La compilación y el comportamiento de release con R8 requieren verificación antes de publicar.
-
-### Firma de las versiones de prueba
-
-Para que cada APK de GitHub Actions se instale encima del anterior, el repositorio necesita un secreto llamado `CLAVE_APP` con el texto `contraseña:almacén PKCS12 en base64` (alias `colecciona`). Sin él, el APK se firma con una llave distinta en cada compilación y hay que desinstalar. **La clave no se puede recuperar si se pierde.**
+Para firmar en tu computadora usa `COLECCIONA_KEYSTORE`, `COLECCIONA_STORE_PASSWORD`, `COLECCIONA_KEY_ALIAS` y `COLECCIONA_KEY_PASSWORD`.
 
 ### Publicar una moneda nueva
 
 1. Agrega la moneda en `app/src/main/assets/novedades/novedades.json` y sube el número de `version`.
 2. Si tienes imagen, ponla en la misma carpeta como `<id>.webp` e indica `"image": {"file": "...", "sha256": "..."}`. Sin imagen se muestra una moneda dibujada con su nombre.
 3. Si el reconocedor ya aprendió la moneda, publica el modelo igual, con `"model": {"file": "....bin", "sha256": "..."}`.
-4. Al unir el cambio en `main`, los teléfonos lo reciben en su siguiente revisión diaria.
+4. Une el cambio en `main` y lanza **Actions → Publicar catálogo → Run workflow**. Revisa la lista y la copia a la rama `catalogo`, que es la que leen los teléfonos una vez al día.
+5. Si la lista necesita una app más nueva, agrega `"minApp"` con su número de versión interno.
 
-### Pruebas y evaluación
+### Pruebas
 
-```bash
-# Pruebas unitarias
-./gradlew testDebugUnitTest
-
-# Línea base experimental de imágenes
-python -m pip install -r experiments/requirements.txt
-python experiments/evaluate_matcher.py
-```
-
-La evaluación Python utiliza fotos aportadas localmente en `eval/<id_moneda>/` y objetos negativos en `eval/non_coin/`. Es una línea base independiente: **no reproduce ni mide el motor actual**. No hay un porcentaje de precisión del escáner respaldado por un conjunto de prueba real.
-
-Para medir el analizador en una compilación debug, consulta las instrucciones de `CoinScanMetrics` y Android Studio Profiler en la [auditoría del escáner](docs/AUDITORIA_ESCANER.md). Las mediciones en dispositivos reales siguen pendientes.
-
-<a id="hoja-de-ruta"></a>
-## ◇ Hoja de ruta
-
-```mermaid
-flowchart LR
-    A["Álbum offline"] --> B["Catálogo verificado"]
-    B --> C["Escáner evaluado"]
-    C --> D["Respaldo y recuperación"]
-    D --> E["Más colecciones"]
-```
-
-| Prioridad | Siguiente paso |
-|:--|:--|
-| **Catálogo** | Completar y contrastar datos técnicos, fechas e imágenes faltantes con sus fuentes |
-| **Escáner** | Reunir fotos reales autorizadas, evaluar detección e identificación y medir falsos positivos |
-| **Robustez** | Validar migraciones, respaldos y recuperación en dispositivos; versionar esquemas Room |
-| **Interfaz** | Mejorar accesibilidad, rendimiento y coherencia visual |
-| **Evolución** | Diseñar actualización de catálogo y sincronización opcional cuando exista una implementación verificada |
-
-El plan detallado está en [`docs/PLAN.md`](docs/PLAN.md).
+`./gradlew testDebugUnitTest` revisa el catálogo, las copias, el escáner y abre cada pantalla; las capturas quedan en `app/build/capturas`.
 
 ## ⚠ Fuentes y publicación
 
-Las fichas enlazan al [Banco Central de Reserva del Perú](https://www.bcrp.gob.pe/) cuando existe una fuente identificada. Algunas imágenes incluidas proceden del BCRP, **Colecciones chéveres** y **Medallas del Perú**. Las condiciones de redistribución de imágenes concretas siguen pendientes de verificación.
-
-Antes de publicar, corresponde revisar cada origen y obtener permiso escrito cuando sea necesario, o sustituir las imágenes por fotografías propias autorizadas o recursos con licencia compatible. Las miniaturas derivadas conservan las restricciones de sus originales. El carácter público de una moneda no establece por sí solo los derechos de cada fotografía.
+Las fichas enlazan al [Banco Central de Reserva del Perú](https://www.bcrp.gob.pe/) cuando existe una fuente identificada. Algunas imágenes incluidas proceden del BCRP, **Colecciones chéveres** y **Medallas del Perú**. Cada imagen conserva los derechos de su autor; la app muestra el crédito en la ficha de cada moneda. Antes de distribuirla hay que contar con el permiso de cada fuente o reemplazar la imagen por una propia.
 
 Consulta el inventario y las atribuciones en [`docs/FUENTES_CATALOGO.md`](docs/FUENTES_CATALOGO.md).
 

@@ -56,7 +56,7 @@ class ScreensTest {
     private val missing = setOf("rop-05", "rop-07", "rop-08", "rop-14", "rop-16", "rop-20", "rec-03", "fau-10", "con-03")
 
     @Before fun prepare() {
-        AppSettings.load(context); AppSettings.chooseSilver(false); AppSettings.chooseAlbumName(""); AppSettings.chooseUpdates(false); AppSettings.copied(118)
+        AppSettings.load(context); AppSettings.chooseSilver(false); AppSettings.chooseAlbumName(""); AppSettings.chooseUpdates(false); AppSettings.copied(118); AppSettings.welcome()
         base = Room.inMemoryDatabaseBuilder(context, CollectionDatabase::class.java).allowMainThreadQueries().build()
         val amounts = listOf(3, 2, 4, 2, 1, 3, 2, 3, 2, 3, 1)
         runBlocking { base.counts().restore(Catalog.shown(false).filter { it.id !in missing }.mapIndexed { i, coin -> CollectionCount(coin.id, amounts[i % amounts.size]) }) }
@@ -109,6 +109,34 @@ class ScreensTest {
         compose.onNodeWithText("¡Serie completa!").assertIsDisplayed(); settle(4500); shot("19-celebrar-fin")
         compose.onNodeWithText("Seguir").performClick(); settle(400)
         compose.onAllNodes(androidx.compose.ui.test.hasText("¡Serie completa!")).assertCountEquals(0)
+    }
+    @Test fun welcomesNewUsersOnce() {
+        runBlocking { base.counts().restore(emptyList()) }; compose.runOnUiThread { AppSettings.load(context.also { it.getSharedPreferences("scan-options", Context.MODE_PRIVATE).edit().putBoolean("welcomed", false).commit() }) }
+        show { Colecciona(base.counts(), film = false) }
+        shot("21-bienvenida"); compose.onNodeWithText("Escanear mi primera moneda").assertIsDisplayed()
+        compose.onNodeWithText("Ver el álbum").performClick(); settle(900); assertTrue(AppSettings.welcomed)
+        tap("Inicio"); shot("22-vacio"); compose.onAllNodes(androidx.compose.ui.test.hasText("Escanear mi primera moneda")).assertCountEquals(0)
+    }
+    @Test fun aboutSaysWhoMakesIt() {
+        show { Colecciona(base.counts(), Screen.ABOUT) }
+        settle(600); shot("23-acerca"); compose.onNodeWithText("App independiente").assertIsDisplayed()
+        // La política que se ve en la app es la misma que la de internet.
+        assertEquals(File("../docs/PRIVACIDAD.md").readText(), context.assets.open("privacidad.md").bufferedReader().use { it.readText() })
+    }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h616dp-xhdpi", fontScale = 1f) fun totalsStayAboveTheScanButton() {
+        show { Colecciona(base.counts(), film = false) }
+        shot("24-corto")
+        val pill = compose.onNodeWithText("me faltan").fetchSemanticsNode().boundsInRoot; val scan = compose.onNodeWithContentDescription("Escanear monedas").fetchSemanticsNode().boundsInRoot
+        assertTrue("$pill queda debajo de $scan", pill.bottom <= scan.top)
+    }
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f) fun hugeTextKeepsTheControls() {
+        show { Colecciona(base.counts(), film = false) }
+        shot("25-letra-enorme"); val box = compose.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot
+        assertTrue("$box", box.width >= 88f && box.right <= 720f)
+    }
+    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp-land-mdpi") fun tabletKeepsTheContentTogether() {
+        show { Colecciona(base.counts(), film = false) }
+        shot("26-tableta"); tap("Álbum"); settle(600); shot("27-tableta-album"); tap("Tumi de Oro"); settle(900); shot("28-tableta-moneda")
     }
     @Test fun shareScreen() {
         show { Colecciona(base.counts(), Screen.SHARE) }

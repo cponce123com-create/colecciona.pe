@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class Screen { HOME, ALBUM, SCAN, SETTINGS, SHARE, PHOTOS }
+internal enum class Screen { HOME, ALBUM, SCAN, SETTINGS, SHARE, PHOTOS, ABOUT }
 
 private const val COIN = "moneda"
 
@@ -124,7 +124,7 @@ internal fun Colecciona(dao: CollectionDao, start: Screen = Screen.HOME, startCo
         when {
             playing -> playing = false
             coinId != null -> coinId = null
-            screen == Screen.PHOTOS -> go(Screen.SETTINGS)
+            screen == Screen.PHOTOS || screen == Screen.ABOUT -> go(Screen.SETTINGS)
             screen == Screen.SHARE && previous in setOf(Screen.ALBUM, Screen.SETTINGS) -> go(previous)
             else -> go(Screen.HOME)
         }
@@ -155,9 +155,10 @@ internal fun Colecciona(dao: CollectionDao, start: Screen = Screen.HOME, startCo
                 } }
                 Screen.ALBUM -> Cloth(Modifier.fillMaxSize()) { Box(Modifier.statusBarsPadding()) { AlbumScreen(album, { album = it }, counts, onShare = { go(Screen.SHARE) }, onCelebrate = { party = it }, onOpen = ::open) } }
                 Screen.SCAN -> ScanScreen(dao, counts, onClose = { go(Screen.HOME) }, onMessage = ::say)
-                Screen.SETTINGS -> Cloth(Modifier.fillMaxSize()) { SettingsScreen(dao, known, onBack = { go(Screen.HOME) }, onShare = { go(Screen.SHARE) }, onPhotos = { go(Screen.PHOTOS) }, onMessage = ::say) }
+                Screen.SETTINGS -> Cloth(Modifier.fillMaxSize()) { SettingsScreen(dao, known, onBack = { go(Screen.HOME) }, onShare = { go(Screen.SHARE) }, onPhotos = { go(Screen.PHOTOS) }, onAbout = { go(Screen.ABOUT) }, onMessage = ::say) }
                 Screen.SHARE -> Cloth(Modifier.fillMaxSize()) { ShareScreen(counts, onBack = { go(if (previous == Screen.SHARE || previous == Screen.PHOTOS) Screen.HOME else previous) }, onMessage = ::say) }
                 Screen.PHOTOS -> Cloth(Modifier.fillMaxSize()) { PhotosScreen { go(Screen.SETTINGS) } }
+                Screen.ABOUT -> Cloth(Modifier.fillMaxSize()) { AboutScreen { go(Screen.SETTINGS) } }
             }
         }
         AnimatedVisibility(coinId == null && !playing && (screen == Screen.HOME || screen == Screen.ALBUM), Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(300)) + slideInVertically { it / 2 }, exit = fadeOut(tween(160)) + slideOutVertically { it / 2 }) {
@@ -165,6 +166,11 @@ internal fun Colecciona(dao: CollectionDao, start: Screen = Screen.HOME, startCo
         }
         val completed = Catalog.seriesList.firstOrNull { it.id == party }
         if (completed != null && screen != Screen.SCAN && !playing) CelebrationScreen(completed, counts, onClose = { party = null }, onMessage = ::say)
+        // La primera vez, después de la película. Quien ya tiene monedas no la necesita.
+        if (!AppSettings.welcomed && !playing && screen == Screen.HOME && coinId == null) {
+            if (known.any { it.quantity > 0 }) LaunchedEffect(Unit) { AppSettings.welcome() }
+            else WelcomeScreen(onScan = { AppSettings.welcome(); go(Screen.SCAN) }, onAlbum = { AppSettings.welcome(); go(Screen.ALBUM) }, onRestore = { AppSettings.welcome(); go(Screen.SETTINGS) }, onClose = { AppSettings.welcome() })
+        }
         SnackbarHost(messages, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp)) { Snackbar(Modifier.padding(horizontal = 16.dp), shape = CircleShape, containerColor = Tone.Alpaca, contentColor = Tone.Ink) { Text(it.visuals.message) } }
     }
 }

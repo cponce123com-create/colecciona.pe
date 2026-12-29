@@ -15,7 +15,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -171,7 +170,7 @@ internal fun CoinScreen(coin: Coin, quantity: Int, from: Rect?, onBack: () -> Un
     fun step(by: Int) { direction = by; onStep(by); scope.launch { spin.turn.snapTo(-180f * by); spin.turn.animateTo(0f, tween(650, easing = glide)) } }
 
     Cloth(Modifier.fillMaxSize(), relief = coin.id) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.page()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).statusBarsPadding()) {
                 Row(Modifier.padding(horizontal = 10.dp).padding(top = 6.dp).fillMaxWidth()) {
                     RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack)
@@ -257,8 +256,7 @@ private fun MoreFacts(coin: Coin, info: CoinSpecs?) {
             fun link(address: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) } }
             TextButton({ link(Catalog.sourceOf(coin)) }) { Text("Norma o ficha del BCRP") }
             info?.source?.takeIf { it != Catalog.sourceOf(coin) }?.let { source -> TextButton({ link(source) }) { Text("Fuente de los datos técnicos") } }
-            val credit = PairImages.get(coin)?.let { it.credit to it.source } ?: ("Colecciones chéveres" to FaunaImages.source).takeIf { coin.id.startsWith("fau-") }
-            credit?.let { (name, source) -> TextButton({ link(source) }) { Text("Imagen del catálogo: $name") } }
+            ImageCredits.of(coin)?.let { credit -> TextButton({ link(credit.source) }) { Text("Imagen del catálogo: ${credit.name}") } }
             if (details.isNotEmpty()) Text("En el dibujo", style = MaterialTheme.typography.titleSmall)
             details.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Tone.Soft) }
         }

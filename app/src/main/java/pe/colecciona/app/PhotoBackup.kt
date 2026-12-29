@@ -17,16 +17,16 @@ import org.json.JSONArray
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Local export only. Never stores files outside the selected document. */
+/** Copia de cantidades y fotos en un ZIP. Todo se hace en el teléfono y solo se escribe donde el usuario elige. */
 internal object PhotoBackup {
-    private const val MAX_PHOTOS = 1000
-    private const val MAX_TOTAL_BYTES = 100L * 1024 * 1024
+    private const val MAX_PHOTOS = 2000
+    private const val MAX_TOTAL_BYTES = 300L * 1024 * 1024
     private const val MAX_PHOTO_BYTES = 5L * 1024 * 1024
 
     data class Prepared(val counts: List<CollectionCount>, val directory: File, val files: List<File>)
     private val photoName = Regex("[a-z]+-[0-9]+_[a-f0-9-]+\\.(jpg|png)")
 
-    /** Extracts into private cache, with strict paths and decompressed-size limits. */
+    /** Abre la copia en la caché privada; revisa nombres, tamaños e imágenes antes de aceptarla. */
     fun prepare(context: Context, input: InputStream): Prepared {
         val directory = File(context.cacheDir, "restore-" + UUID.randomUUID()).apply { check(mkdirs()) }
         try {
@@ -85,7 +85,7 @@ internal object PhotoBackup {
         } catch (error: Exception) { atomic.failWrite(stream); throw error }
     }
 
-    /** Recovery is idempotent: committed database changes keep photos; otherwise delete additions. */
+    /** Si la restauración se cortó a medias, borra solo lo que había agregado. Se puede repetir sin riesgo. */
     private suspend fun recoverLocked(context: Context, dao: CollectionDao) {
         val atomic = journal(context)
         if (!atomic.baseFile.exists()) return
@@ -142,22 +142,25 @@ internal object PhotoBackup {
         }
     }
 
-    fun export(context: Context, counts: List<CollectionCount>, out: OutputStream): Int {
-        val files = CoinReferences.files(context).sortedBy { it.name }
-        require(files.size <= MAX_PHOTOS) { "Demasiadas fotos" }
-        require(files.all { it.length() in 1..MAX_PHOTO_BYTES }) { "Una foto supera el tamaño permitido" }
-        require(files.sumOf { it.length() } <= MAX_TOTAL_BYTES) { "Las fotos superan el tamaño permitido" }
+    /** Fotos guardadas y las que no entraron por el límite de tamaño. */
+    data class Exported(val photos: Int, val left: Int)
+
+    /** Las cantidades siempre se guardan. Si hay demasiadas fotos, van primero las mejores de cada diseño. */
+    fun export(context: Context, counts: List<CollectionCount>, out: OutputStream, limit: Long = MAX_TOTAL_BYTES): Exported {
+        val all = CoinReferences.files(context)
+        val ranked = all.groupBy(CoinReferences::coinId).keys.sorted().flatMap { id -> CoinReferences.ordered(context, id).withIndex() }.sortedBy { it.index }.map { it.value }
+        var total = 0L
+        val files = ranked.filter { it.length() in 1..MAX_PHOTO_BYTES }.take(MAX_PHOTOS).filter { file -> (total + file.length() <= limit).also { fits -> if (fits) total += file.length() } }.sortedBy { it.name }
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry("collection.json"))
             zip.write(BackupFormat.encode(counts).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             for (file in files) {
-                // CoinReferences.files only returns private files with validated names.
                 zip.putNextEntry(ZipEntry("photos/${file.name}"))
                 file.inputStream().use { input -> input.copyTo(zip) }
                 zip.closeEntry()
             }
         }
-        return files.size
+        return Exported(files.size, all.size - files.size)
     }
 }

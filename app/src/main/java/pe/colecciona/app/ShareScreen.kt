@@ -136,7 +136,7 @@ internal fun ShareScreen(counts: Map<String, Int>, onBack: () -> Unit, onMessage
             finally { working = null }
         }
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.page().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack)
             Text("Compartir mi álbum", Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineSmall)

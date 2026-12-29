@@ -25,11 +25,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Trae monedas nuevas sin reinstalar la app. Lee un archivo público del proyecto; no envía ningún dato del
- * usuario. Una copia de ese archivo viene dentro de la app y se usa la más nueva de las dos.
+ * Trae monedas nuevas sin reinstalar la app. Lee la rama `catalogo` del proyecto, que solo cambia cuando se
+ * publica a propósito y después de pasar las pruebas; no envía ningún dato del usuario. Una copia de ese archivo viene dentro de la app y se usa la más nueva de las dos.
  */
 internal object CatalogUpdates {
-    private const val HOME = "https://raw.githubusercontent.com/cponce123com-create/colecciona.pe/main/app/src/main/assets/novedades/"
+    private const val HOME = "https://raw.githubusercontent.com/cponce123com-create/colecciona.pe/catalogo/novedades/"
     private const val LIST = "novedades.json"
     private const val DAY = 24L * 60 * 60 * 1000
     private val coinId = Regex("[a-z]{3}-[0-9]{2,3}")
@@ -37,7 +37,7 @@ internal object CatalogUpdates {
     private val digest = Regex("[a-f0-9]{64}")
 
     class Download(val name: String, val sha256: String)
-    class News(val version: Int, val series: List<Catalog.Series>, val coins: List<Catalog.Late>, val specs: Map<String, CoinSpecs>, val images: Map<String, Download>, val model: Download?) {
+    class News(val version: Int, val minApp: Long, val series: List<Catalog.Series>, val coins: List<Catalog.Late>, val specs: Map<String, CoinSpecs>, val images: Map<String, Download>, val model: Download?) {
         val files: List<Download> get() = images.values + listOfNotNull(model)
     }
 
@@ -63,7 +63,7 @@ internal object CatalogUpdates {
             Catalog.Late(Coin(id, o.getString("name").trim().also { require(it.length in 1..90) }, o.optString("region", "Perú"), o.getInt("year").also { require(it in 1990..2100) }, o.getInt("number")), o.getString("date"), o.getString("description"), source)
         }
         val series = root.optJSONArray("series")?.map { o -> Catalog.Series(o.getString("id").also { require(it.length == 3) }, o.getString("title"), if (o.has("expected")) o.getInt("expected") else null) }.orEmpty()
-        return News(root.getInt("version"), series, late, CoinSpecs.parse(JSONObject().put("version", 1).put("coins", specs).toString()), images, download(root.optJSONObject("model")))
+        return News(root.getInt("version"), root.optLong("minApp", 1), series, late, CoinSpecs.parse(JSONObject().put("version", 1).put("coins", specs).toString()), images, download(root.optJSONObject("model")))
     }
 
     private fun folder(context: Context) = File(context.filesDir, "novedades")
@@ -110,7 +110,8 @@ internal object CatalogUpdates {
             try {
                 val bytes = get(LIST, 500_000); val news = parse(bytes.toString(Charsets.UTF_8))
                 prefs.edit().putLong("checked", System.currentTimeMillis()).apply()
-                if (news.version <= (current?.version ?: 0)) return@withLock Result.UpToDate
+                // Una lista pensada para una app más nueva espera a que el usuario actualice.
+                if (news.version <= (current?.version ?: 0) || news.minApp > AppInfo.code(context)) return@withLock Result.UpToDate
                 val before = Catalog.coins.map { it.id }.toSet()
                 val fresh = File(context.filesDir, "novedades-nuevo").apply { deleteRecursively(); check(mkdirs()) }
                 for (file in news.files) {

@@ -27,6 +27,9 @@ internal object AppSettings {
     /** Buscar monedas nuevas por internet una vez al día. */
     var updates by mutableStateOf(true); private set
 
+    /** Ya vio la bienvenida. */
+    var welcomed by mutableStateOf(true); private set
+
     fun load(context: Context) {
         // Es el mismo archivo que usaba el escáner, para respetar lo que el usuario ya había elegido.
         val saved = context.applicationContext.getSharedPreferences("scan-options", Context.MODE_PRIVATE)
@@ -34,6 +37,7 @@ internal object AppSettings {
         silver = saved.getBoolean("silver", false); film = saved.getBoolean("film", true); vibrate = saved.getBoolean("vibrate", true)
         ownPhotos = saved.getBoolean("own-photos", true); albumName = saved.getString("album-name", "").orEmpty()
         savedCoins = saved.getInt("copy-coins", -1); quietUntil = saved.getLong("copy-quiet", 0L); updates = saved.getBoolean("updates", true)
+        welcomed = saved.getBoolean("welcomed", false)
     }
     fun chooseSilver(value: Boolean) { silver = value; put("silver", value) }
     fun chooseFilm(value: Boolean) { film = value; put("film", value) }
@@ -41,6 +45,7 @@ internal object AppSettings {
     fun chooseOwnPhotos(value: Boolean) { ownPhotos = value; put("own-photos", value) }
     fun chooseAlbumName(value: String) { albumName = value.take(24); store?.edit()?.putString("album-name", albumName)?.apply() }
     fun chooseUpdates(value: Boolean) { updates = value; put("updates", value) }
+    fun welcome() { welcomed = true; put("welcomed", true) }
     fun copied(coins: Int) { savedCoins = coins; store?.edit()?.putInt("copy-coins", coins)?.apply() }
     fun remindLater(now: Long) { quietUntil = now + CopyReminder.LATER; store?.edit()?.putLong("copy-quiet", quietUntil)?.apply() }
     private fun put(key: String, value: Boolean) { store?.edit()?.putBoolean(key, value)?.apply() }

@@ -2,7 +2,7 @@
 Uso: python3 scripts/generate_coin_thumbnails.py   (necesita opencv-python-headless y numpy)
 Escribe app/src/main/assets/coin_thumbnails.zip (dibujo) y coin_obverses.zip (escudo). Deja hojas de revisión en /tmp."""
 import cv2,numpy as np,re,zipfile,io,pathlib
-R=str(pathlib.Path(__file__).resolve().parents[1]/'app/src/main')+'/'; D=R+'res/drawable-nodpi/'
+R=str(pathlib.Path(__file__).resolve().parents[1]/'app/src/main')+'/'; D=str(pathlib.Path(__file__).resolve().parents[1]/'experiments/reconocedor/laminas')+'/'
 N=480; yy,xx=np.mgrid[0:N,0:N]; d=np.hypot(xx-N/2+.5,yy-N/2+.5)/(N/2); m=d<.955
 def armoniza(u,plata):
     L=cv2.cvtColor(u,cv2.COLOR_BGR2GRAY).astype(np.float32); w=m.astype(np.float32)
@@ -20,7 +20,7 @@ def centra(q):
     k=1+st[1:,4].argmax(); x,y,wd,hh=st[k][:4]; cx,cy,r=x+wd/2,y+hh/2,max(wd,hh)/2
     if r<N*.36 or abs(wd-hh)>N*.06: cx=cy=r=N/2
     f=N/2/r*1.01; return cv2.warpAffine(q,np.float32([[f,0,N/2-f*cx],[0,f,N/2-f*cy]]),(N,N),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),(cx,cy,r)
-kt=open(R+'java/pe/colecciona/app/PairImages.kt').read(); pares=set(re.findall(r'"([a-z]{3}-\d\d)" to Item',kt)); sin=set(re.findall(r'"([a-z]{3}-\d\d)" to Item.*obverse = false',kt))
+pares={p.stem[5:].replace('_','-') for p in pathlib.Path(D).glob('pair_*.webp')}; sin={'esp-01'}   # de esta solo hay foto de una cara
 ids=sorted(pares|{f'fau-{i:02d}' for i in range(1,11)}|{f'muj-{i:02d}' for i in range(1,4)})
 fau=[(54,124),(337,126),(615,126),(890,126),(68,449),(350,449),(622,449),(894,449),(336,758),(622,758)]
 ar,ao={}, {}
