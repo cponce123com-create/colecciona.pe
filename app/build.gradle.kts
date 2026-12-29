@@ -38,6 +38,8 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+// Las dos variantes escriben el mismo esquema de Room: si corren a la vez, una lee el archivo a medias.
+tasks.configureEach { if (name == "kspReleaseKotlin") mustRunAfter("kspDebugKotlin") }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.activity:activity-compose:1.11.0")
