@@ -49,4 +49,8 @@ class CatalogTest {
         assertEquals((1..26).toList(), Catalog.coins.filter { it.id.startsWith("rop-") }.map { it.number })
         assertTrue(Catalog.coins.filter { it.id.startsWith("rop-") }.all { it.year in 2010..2016 && it.name.isNotBlank() })
     }
+    @Test fun everyCirculatingCoinTellsItsOwnStory() {
+        val texts = Catalog.shown(false).map(Catalog::description)
+        assertEquals(57, texts.toSet().size); assertTrue(texts.none { it.contains("plata") }); assertTrue(texts.all { it.length in 60..320 && it.endsWith(".") })
+    }
 }
